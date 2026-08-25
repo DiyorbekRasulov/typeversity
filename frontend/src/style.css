@@ -62,3 +62,44 @@ body {
 #resultsDisplay h2 {
   color: #e2b714;
 }
+
+#modeSelector {
+  margin-bottom: 15px;
+  display: flex;
+  gap: 10px;
+}
+
+.modeBtn {
+  background: #2c2e31;
+  color: #646669;
+  border: none;
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+.modeBtn.active {
+  color: #e2b714;
+}
+
+.modeBtn:hover {
+  color: #d1d0c5;
+}
+
+#restartBtn {
+  margin-top: 20px;
+  background: #2c2e31;
+  color: #646669;
+  border: none;
+  padding: 8px 20px;
+  border-radius: 4px;
+  cursor: pointer;
+  font-family: monospace;
+  font-size: 14px;
+}
+
+#restartBtn:hover {
+  color: #d1d0c5;
+}

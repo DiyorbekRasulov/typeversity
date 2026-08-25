@@ -5,39 +5,108 @@ import { renderWords } from "./ui/renderWords.js";
 import { createTimer } from "./core/timer.js";
 import { calculateWpm, calculateAccuracy } from "./core/stats.js";
 
-const TEST_DURATION = 30;
+const TIME_OPTIONS = [15, 30, 60, 120];
+let selectedDuration = 30;
+
+let engine = null;
+let timer = null;
+let timerStarted = false;
 let totalTypedChars = 0;
 
-const words = generateWords(50);
-const engine = createTypingEngine(words);
-
+// build the static page shell once, this never gets rebuilt
 document.querySelector("#app").innerHTML = `
   <h1>SpeedType</h1>
-  <div id="timerDisplay">${TEST_DURATION}</div>
+  <div id="modeSelector"></div>
+  <div id="timerDisplay"></div>
   <div id="wordsDisplay"></div>
   <input type="text" id="hiddenInput" autocomplete="off" autofocus />
   <div id="resultsDisplay"></div>
+  <button id="restartBtn">restart</button>
 `;
 
+const modeSelector = document.querySelector("#modeSelector");
 const wordsDisplay = document.querySelector("#wordsDisplay");
 const hiddenInput = document.querySelector("#hiddenInput");
 const timerDisplay = document.querySelector("#timerDisplay");
 const resultsDisplay = document.querySelector("#resultsDisplay");
+const restartBtn = document.querySelector("#restartBtn");
 
-wordsDisplay.innerHTML = renderWords(engine.getCharStates());
+// build the time mode buttons once
+modeSelector.innerHTML = TIME_OPTIONS.map(
+  (t) => `<button class="modeBtn" data-time="${t}">${t}</button>`
+).join("");
 
-// timer only starts counting down once the user starts typing
-let timerStarted = false;
-const timer = createTimer(
-  TEST_DURATION,
-  (remaining) => {
-    timerDisplay.textContent = remaining;
-  },
-  () => {
-    endTest();
+modeSelector.querySelectorAll(".modeBtn").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedDuration = Number(btn.dataset.time);
+    startNewTest();
+  });
+});
+
+restartBtn.addEventListener("click", startNewTest);
+
+// clicking the words area or anywhere else refocuses the input
+wordsDisplay.addEventListener("click", () => {
+  hiddenInput.focus();
+});
+
+document.addEventListener("click", () => {
+  if (!hiddenInput.disabled) {
+    hiddenInput.focus();
   }
-);
+});
 
+// sets up a brand new test from scratch, used on load, mode change, and restart
+function startNewTest() {
+  const words = generateWords(50);
+  engine = createTypingEngine(words);
+  timerStarted = false;
+  totalTypedChars = 0;
+
+  hiddenInput.value = "";
+  hiddenInput.disabled = false;
+  resultsDisplay.innerHTML = "";
+  timerDisplay.textContent = selectedDuration;
+  wordsDisplay.innerHTML = renderWords(engine.getCharStates());
+
+  timer = createTimer(
+    selectedDuration,
+    (remaining) => {
+      timerDisplay.textContent = remaining;
+    },
+    () => {
+      endTest();
+    }
+  );
+
+  highlightActiveMode();
+  hiddenInput.focus();
+}
+
+function highlightActiveMode() {
+  modeSelector.querySelectorAll(".modeBtn").forEach((btn) => {
+    btn.classList.toggle("active", Number(btn.dataset.time) === selectedDuration);
+  });
+}
+
+function endTest() {
+  timer.stop();
+  engine.forceFinish();
+  hiddenInput.disabled = true;
+
+  const elapsedSeconds = selectedDuration - Number(timerDisplay.textContent);
+  const correctChars = engine.getCorrectCharCount();
+  const wpm = calculateWpm(correctChars, elapsedSeconds || selectedDuration);
+  const accuracy = calculateAccuracy(correctChars, totalTypedChars);
+
+  resultsDisplay.innerHTML = `
+    <h2>results</h2>
+    <p>wpm: ${wpm}</p>
+    <p>accuracy: ${accuracy}%</p>
+  `;
+}
+
+// this listener is set once and just reads whatever engine currently exists
 hiddenInput.addEventListener("input", (e) => {
   if (!timerStarted) {
     timerStarted = true;
@@ -53,34 +122,5 @@ hiddenInput.addEventListener("input", (e) => {
   }
 });
 
-function endTest() {
-  timer.stop();
-  engine.forceFinish();
-  hiddenInput.disabled = true;
-
-  const elapsedSeconds = TEST_DURATION - Number(timerDisplay.textContent);
-  const correctChars = engine.getCorrectCharCount();
-  const wpm = calculateWpm(correctChars, elapsedSeconds || TEST_DURATION);
-  const accuracy = calculateAccuracy(correctChars, totalTypedChars);
-
-  resultsDisplay.innerHTML = `
-    <h2>results</h2>
-    <p>wpm: ${wpm}</p>
-    <p>accuracy: ${accuracy}%</p>
-  `;
-}
-
-hiddenInput.focus();
-
-// clicking anywhere on the words area should refocus the hidden input
-wordsDisplay.addEventListener("click", () => {
-  hiddenInput.focus();
-});
-
-// if the input loses focus for any reason, bring it back
-// this covers accidental clicks elsewhere on the page
-document.addEventListener("click", () => {
-  if (!hiddenInput.disabled) {
-    hiddenInput.focus();
-  }
-});
+// kick off the first test on page load
+startNewTest();
