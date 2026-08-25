@@ -13,8 +13,21 @@ body {
 
 #wordsDisplay {
   max-width: 700px;
+  width: 90%;
   line-height: 1.6;
   letter-spacing: 1px;
+  display: flex;
+  flex-wrap: wrap;
+  word-break: normal;
+}
+
+.char {
+  white-space: pre;
+}
+
+.word {
+  display: inline-block;
+  white-space: nowrap;
 }
 
 .char.pending {
@@ -34,4 +47,18 @@ body {
   margin-top: 20px;
   opacity: 0;
   position: absolute;
+}
+#timerDisplay {
+  font-size: 20px;
+  color: #e2b714;
+  margin-bottom: 20px;
+}
+
+#resultsDisplay {
+  margin-top: 30px;
+  text-align: center;
+}
+
+#resultsDisplay h2 {
+  color: #e2b714;
 }

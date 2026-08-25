@@ -38,6 +38,15 @@ export function createTypingEngine(words) {
     return states;
   }
 
+  // counts how many typed characters are correct so far
+  function getCorrectCharCount() {
+    let count = 0;
+    for (let i = 0; i < typedText.length; i++) {
+      if (typedText[i] === targetText[i]) count++;
+    }
+    return count;
+  }
+
   function getStartTime() {
     return startTime;
   }
@@ -50,11 +59,17 @@ export function createTypingEngine(words) {
     return typedText.length;
   }
 
+  function forceFinish() {
+    finished = true;
+  }
+
   return {
     handleInput,
     getCharStates,
+    getCorrectCharCount,
     getStartTime,
     isFinished,
-    getTypedLength
+    getTypedLength,
+    forceFinish
   };
 }
