@@ -103,3 +103,25 @@ body {
 #restartBtn:hover {
   color: #d1d0c5;
 }
+
+#wordsWrapper {
+  position: relative;
+}
+
+#caret {
+  position: absolute;
+  width: 2px;
+  height: 28px;
+  background: #e2b714;
+  animation: blink 1s infinite;
+  transition: left 0.1s ease, top 0.1s ease;
+}
+
+@keyframes blink {
+  0%, 50% {
+    opacity: 1;
+  }
+  51%, 100% {
+    opacity: 0.2;
+  }
+}

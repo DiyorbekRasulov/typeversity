@@ -4,6 +4,7 @@ import { createTypingEngine } from "./core/typingEngine.js";
 import { renderWords } from "./ui/renderWords.js";
 import { createTimer } from "./core/timer.js";
 import { calculateWpm, calculateAccuracy } from "./core/stats.js";
+import { updateCaretPosition } from "./ui/renderCaret.js";
 
 const TIME_OPTIONS = [15, 30, 60, 120];
 let selectedDuration = 30;
@@ -18,7 +19,10 @@ document.querySelector("#app").innerHTML = `
   <h1>SpeedType</h1>
   <div id="modeSelector"></div>
   <div id="timerDisplay"></div>
-  <div id="wordsDisplay"></div>
+    <div id="wordsWrapper">
+    <div id="wordsDisplay"></div>
+    <div id="caret"></div>
+  </div>
   <input type="text" id="hiddenInput" autocomplete="off" autofocus />
   <div id="resultsDisplay"></div>
   <button id="restartBtn">restart</button>
@@ -26,6 +30,7 @@ document.querySelector("#app").innerHTML = `
 
 const modeSelector = document.querySelector("#modeSelector");
 const wordsDisplay = document.querySelector("#wordsDisplay");
+const caret = document.querySelector("#caret");
 const hiddenInput = document.querySelector("#hiddenInput");
 const timerDisplay = document.querySelector("#timerDisplay");
 const resultsDisplay = document.querySelector("#resultsDisplay");
@@ -68,6 +73,7 @@ function startNewTest() {
   resultsDisplay.innerHTML = "";
   timerDisplay.textContent = selectedDuration;
   wordsDisplay.innerHTML = renderWords(engine.getCharStates());
+  updateCaretPosition(caret, wordsDisplay, 0);
 
   timer = createTimer(
     selectedDuration,
@@ -116,6 +122,7 @@ hiddenInput.addEventListener("input", (e) => {
   engine.handleInput(e.target.value);
   totalTypedChars = engine.getTypedLength();
   wordsDisplay.innerHTML = renderWords(engine.getCharStates());
+  updateCaretPosition(caret, wordsDisplay, totalTypedChars);
 
   if (engine.isFinished()) {
     endTest();
