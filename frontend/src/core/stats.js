@@ -14,3 +14,20 @@ export function calculateAccuracy(correctChars, totalTypedChars) {
   if (totalTypedChars <= 0) return 100;
   return Math.round((correctChars / totalTypedChars) * 100);
 }
+
+// creates a tracker that records wpm at each second of the test
+// call recordSample once per second with the current correct char count and elapsed seconds
+export function createWpmTracker() {
+  const samples = [];
+
+  function recordSample(correctChars, elapsedSeconds) {
+    const wpm = calculateWpm(correctChars, elapsedSeconds || 1);
+    samples.push({ second: elapsedSeconds, wpm });
+  }
+
+  function getSamples() {
+    return samples;
+  }
+
+  return { recordSample, getSamples };
+}

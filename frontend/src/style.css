@@ -125,3 +125,13 @@ body {
     opacity: 0.2;
   }
 }
+
+#graphContainer {
+  margin-top: 16px;
+}
+
+#graphContainer svg {
+  width: 100%;
+  height: auto;
+  max-width: 600px;
+}
