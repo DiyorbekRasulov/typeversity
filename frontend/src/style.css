@@ -63,10 +63,16 @@ body {
   color: #d1d0c5;
 }
 
+#typeModeSelector,
+#languageSelector,
 #modeSelector {
   margin-bottom: 15px;
   display: flex;
   gap: 10px;
+}
+
+#languageSelector {
+  display: none;
 }
 
 .modeBtn {
@@ -108,6 +114,16 @@ body {
   flex-wrap: wrap;
 }
 
+#wordsWrapper.code-mode {
+  font-size: 17px;
+  line-height: 1.6;
+}
+
+#wordsDisplay.code-mode {
+  display: block;
+  white-space: pre-wrap;
+}
+
 .char {
   white-space: pre;
   color: #444;
@@ -146,6 +162,12 @@ body {
   position: absolute;
   opacity: 0;
   pointer-events: none;
+  resize: none;
+  border: none;
+  outline: none;
+  overflow: hidden;
+  width: 1px;
+  height: 1px;
 }
 
 #resultsDisplay {

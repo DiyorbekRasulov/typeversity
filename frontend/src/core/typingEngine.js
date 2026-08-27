@@ -1,8 +1,10 @@
 // this tracks the state of the typing test
 // words is the array of target words joined into one string of characters
 // input is what the user has typed so far
-export function createTypingEngine(words) {
-  const targetText = words.join(" ");
+export function createTypingEngine(words)
+{
+  // accepts either an array of words (joined with spaces) or a raw string (like code)
+  const targetText = Array.isArray(words) ? words.join(" ") : words;
   let typedText = "";
   let startTime = null;
   let finished = false;
@@ -59,6 +61,10 @@ export function createTypingEngine(words) {
     return typedText.length;
   }
 
+  function getTargetText() {
+    return targetText;
+  }
+
   function forceFinish() {
     finished = true;
   }
@@ -70,6 +76,7 @@ export function createTypingEngine(words) {
     getStartTime,
     isFinished,
     getTypedLength,
-    forceFinish
+    forceFinish,
+    getTargetText
   };
 }
