@@ -1,0 +1,47 @@
+# build log
+
+a running log of how typeversity got built. what i built, what broke, what i learned. writing this as i go so its honest instead of me trying to remember everything later.
+
+## why this project
+
+i wanted a portfolio project that would actually stand out for internship applications. typing test clones are common so i wanted mine to be different. its a terminal themed typing trainer for developers and students. it mixes speed practice with actual studying, typing real code, cs definitions, and textbook concepts instead of just random words.
+
+## tech stack
+
+frontend is vanilla javascript using es modules, vite as the build tool, plain css.
+
+planned backend is java, spring boot, spring security with my own jwt auth instead of auth0. wanted to actually understand how auth works instead of plugging in a service, and it gives me something real to talk about in interviews.
+
+planned database is h2 for local dev, moving to a free tier postgres once its deployed.
+
+## progress log
+
+### session 1, project setup
+scaffolded the frontend with vite using the vanilla js template. set up the folder structure as a monorepo, frontend and backend folders, with core, ui, data, and api subfolders inside frontend/src so logic and rendering stay separate.
+
+### session 2, core typing engine
+built typingEngine.js, it tracks what i type against the target text character by character and returns the status of each character, correct, incorrect, or pending. built renderWords.js to draw the colored letters. had to group letters into word level spans so a word wouldnt visually split across two lines when it wrapped.
+
+### session 3, timer and stats
+added timer.js for the countdown and stats.js for wpm and accuracy math. ran into a bug where multiple timers could end up running at once if i started a new test before the old timer actually stopped, made the countdown go negative. fixed it by stopping any existing timer before starting a new one, and added a guard so the end of test logic can only run once per test.
+
+### session 4, restart and multiple time modes
+refactored so the whole test setup lives inside one reusable startNewTest function. same function runs on page load, mode switch, and restart so i dont have to duplicate setup logic everywhere.
+
+### session 5, caret and terminal redesign
+added an animated caret that follows my typing position in real time. redesigned the whole thing to look like an actual terminal window, title bar, the three colored dots, green on black color scheme, guest@typeversity prompt line. wanted it to look like my own thing instead of another monkeytype clone.
+
+### session 6, live wpm graph
+added a wpm tracker that samples my wpm once a second during a test, drew it as an inline svg line graph on the results screen. doesnt have a hover tooltip or axis labels yet, thats on the list for later polish.
+
+### session 7, code snippet mode
+added a second mode, real code snippets in javascript, python, and java instead of random words, with a language filter. hit two bugs here. pressing tab was moving browser focus off the input instead of typing a tab character, fixed by intercepting and blocking the default tab behavior. auto indent on enter kept landing one character short no matter what i tried, turned out a single line input element silently strips newline characters when you set its value through javascript. switched the hidden input to a textarea instead, which actually preserves newlines, and that fixed it.
+
+## whats next
+
+cs definitions and textbook snippet mode, this is the actual point of typeversity, studying by typing.
+leetcode specific snippet set.
+backend, spring boot, my own jwt auth, saving results per user.
+progress over time graph across sessions, not just one test.
+daily challenge and ghost racing.
+deployment.
