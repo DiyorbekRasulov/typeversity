@@ -19,16 +19,30 @@ let testEnded = false;
 
 // build the static page shell once, this never gets rebuilt
 document.querySelector("#app").innerHTML = `
-  <h1>Typr</h1>
-  <div id="modeSelector"></div>
-  <div id="timerDisplay"></div>
-  <div id="wordsWrapper">
-    <div id="wordsDisplay"></div>
-    <div id="caret"></div>
+  <div id="terminalWindow">
+    <div id="terminalBar">
+      <div id="terminalDots">
+        <span class="dot red"></span>
+        <span class="dot yellow"></span>
+        <span class="dot green"></span>
+      </div>
+      <div id="terminalTitle">guest@typeversity: ~</div>
+    </div>
+    <div id="terminalBody">
+      <div id="promptLine">guest@typeversity:~$ <span id="promptCommand">run typing_test</span></div>
+      <div id="modeSelector"></div>
+      <div id="timerDisplay"></div>
+      <div id="wordsWrapper">
+        <div id="wordsDisplay"></div>
+        <div id="caret"></div>
+      </div>
+      <input type="text" id="hiddenInput" autocomplete="off" autofocus />
+      <div id="resultsDisplay"></div>
+      <div id="restartLine">
+        <button id="restartBtn">$ retry</button>
+      </div>
+    </div>
   </div>
-  <input type="text" id="hiddenInput" autocomplete="off" autofocus />
-  <div id="resultsDisplay"></div>
-  <button id="restartBtn">restart</button>
 `;
 
 const modeSelector = document.querySelector("#modeSelector");
