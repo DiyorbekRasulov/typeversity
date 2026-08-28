@@ -9,11 +9,12 @@ import { calculateWpm, calculateAccuracy, createWpmTracker } from "./core/stats.
 import { updateCaretPosition } from "./ui/renderCaret.js";
 import { renderWpmGraph } from "./ui/renderGraph.js";
 import { getEnterInsertLength, getTabInsertLength } from "./core/autoIndent.js";
+import { generateDefinition } from "./core/definitionGenerator.js";
 
 const TIME_OPTIONS = [15, 30, 60, 120];
 let selectedDuration = 30;
 
-const TYPE_MODES = ["words", "code"];
+const TYPE_MODES = ["words", "code", "definitions"];
 let selectedTypeMode = "words";
 
 const LANGUAGE_OPTIONS = ["any", "javascript", "python", "java"];
@@ -41,6 +42,7 @@ document.querySelector("#app").innerHTML = `
       <div id="promptLine">guest@typeversity:~$ <span id="promptCommand">run typing_test</span></div>
       <div id="typeModeSelector"></div>
       <div id="languageSelector"></div>
+      <div id="termDisplay"></div>
       <div id="modeSelector"></div>
       <div id="timerDisplay"></div>
       <div id="wordsWrapper">
@@ -58,6 +60,7 @@ document.querySelector("#app").innerHTML = `
 
 const typeModeSelector = document.querySelector("#typeModeSelector");
 const languageSelector = document.querySelector("#languageSelector");
+const termDisplay = document.querySelector("#termDisplay");
 const modeSelector = document.querySelector("#modeSelector");
 const wordsWrapper = document.querySelector("#wordsWrapper");
 const wordsDisplay = document.querySelector("#wordsDisplay");
@@ -116,17 +119,29 @@ document.addEventListener("click", () => {
   }
 });
 
+let currentTerm = "";
+
 // returns the correct target text based on the current type mode
 function generateTarget() {
   if (selectedTypeMode === "code") {
+    currentTerm = "";
     return generateCodeSnippet(selectedLanguage);
   }
+  if (selectedTypeMode === "definitions") {
+    const pair = generateDefinition();
+    currentTerm = pair.term;
+    return pair.definition;
+  }
+  currentTerm = "";
   return generateWords(50);
 }
 
 // returns the correct html rendering based on the current type mode
 function renderTarget(charStates) {
-  return selectedTypeMode === "code" ? renderCode(charStates) : renderWords(charStates);
+  if (selectedTypeMode === "code") {
+    return renderCode(charStates);
+  }
+  return renderWords(charStates);
 }
 
 // shared logic for handling any change to the typed value
@@ -170,6 +185,8 @@ function startNewTest() {
   wordsDisplay.innerHTML = renderTarget(engine.getCharStates());
   updateCaretPosition(caret, wordsDisplay, 0);
 
+  termDisplay.textContent = currentTerm ? `> ${currentTerm}` : "";
+  
   timer = createTimer(
     selectedDuration,
     (remaining) => {

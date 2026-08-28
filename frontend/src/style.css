@@ -218,3 +218,10 @@ body {
   height: auto;
   max-width: 600px;
 }
+
+#termDisplay {
+  color: #ffbd2e;
+  font-size: 16px;
+  margin-bottom: 10px;
+  min-height: 20px;
+}
