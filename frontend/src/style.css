@@ -145,12 +145,14 @@ body {
 
 #caret {
   position: absolute;
+  left: 0;
+  top: 0;
   width: 10px;
   height: 24px;
   background: #33ff33;
   opacity: 0.8;
   animation: blink 1s steps(1) infinite;
-  transition: left 0.08s ease, top 0.08s ease;
+  transition: transform 0.08s ease;
 }
 
 @keyframes blink {
@@ -224,4 +226,15 @@ body {
   font-size: 16px;
   margin-bottom: 10px;
   min-height: 20px;
+}
+.char.newline {
+  color: #333;
+}
+
+/* no blinking or sliding for people who turned motion off */
+@media (prefers-reduced-motion: reduce) {
+  #caret {
+    animation: none;
+    transition: none;
+  }
 }
