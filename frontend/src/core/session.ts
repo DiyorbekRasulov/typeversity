@@ -84,7 +84,8 @@ export function applyInput(s: Session, ev: InputEvent): Session {
   }
 
   const startedAt = s.startedAt ?? ev.t;
-  const done = typed.length === s.target.length;
+  // a typo on the very last char shouldnt end the test before you get the chance to fix it
+  const done = typed.length === s.target.length && typed[typed.length - 1] === s.target[s.target.length - 1];
   return { ...s, typed, keystrokes, startedAt, finishedAt: done ? ev.t : null };
 }
 

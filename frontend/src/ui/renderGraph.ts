@@ -21,6 +21,9 @@ export function renderWpmGraph(samples: readonly WpmSample[]): string {
 
   return `
     <svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" role="img" aria-label="wpm over time, peak ${maxWpm}">
+      <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="#333" />
+      <text x="${padding}" y="${padding - 6}" fill="#9a9a9a" font-size="11">${maxWpm} wpm</text>
+      <text x="${width - padding}" y="${height - 4}" fill="#9a9a9a" font-size="11" text-anchor="end">${last.second}s</text>
       <polyline points="${samples.map(toPoint).join(" ")}" fill="none" stroke="#33ff33" stroke-width="2" />
     </svg>
   `;

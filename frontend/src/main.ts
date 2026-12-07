@@ -70,13 +70,15 @@ $("#app").innerHTML = `
         <div id="wordsDisplay" aria-hidden="true"></div>
         <div id="caret"></div>
       </div>
-      <textarea id="hiddenInput" aria-label="type the text shown" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
+      <div id="targetText" class="srOnly"></div>
+      <textarea id="hiddenInput" aria-label="type the text shown" aria-describedby="targetText" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
       <div id="resultsDisplay" aria-live="polite"></div>
       <div id="restartLine">
         <button id="restartBtn">$ retry</button>
         <button id="statsBtn" aria-expanded="false" aria-controls="statsPanel">$ stats</button>
       </div>
       <div id="statsPanel" hidden></div>
+      <div id="keyHint">esc restart · shift+tab leave the text box · everything is saved in this browser only</div>
     </div>
   </div>
 `;
@@ -94,6 +96,7 @@ const resultsDisplay = $("#resultsDisplay");
 const restartBtn = $("#restartBtn");
 const statsBtn = $("#statsBtn");
 const statsPanel = $("#statsPanel");
+const targetText = $("#targetText");
 
 // builds a row of buttons and calls onPick with the chosen value
 function buildButtons<T extends string | number>(container: HTMLElement, options: readonly T[], onPick: (value: T) => void): void {
@@ -205,6 +208,7 @@ function startNewTest(): void {
   wordsDisplay.classList.toggle("code-mode", codeMode);
   wordsDisplay.innerHTML = codeMode ? renderCode(session.target) : renderWords(session.target);
   charEls = Array.from(wordsDisplay.querySelectorAll<HTMLElement>(".char"));
+  targetText.textContent = text;
   updateCaretPosition(caret, charEls, 0);
 
   termDisplay.textContent = term ? `> ${term}` : "";
@@ -241,6 +245,7 @@ function endTest(): void {
   testEnded = true;
   timer?.stop();
   hiddenInput.disabled = true;
+  wordsWrapper.classList.remove("blurred");
 
   const now = performance.now();
   const stats = sessionStats(session, now);
@@ -349,8 +354,12 @@ hiddenInput.addEventListener("keydown", (e) => {
   }
   if (e.key !== "Enter" && e.key !== "Tab") return;
   if (e.isComposing) return;
-  e.preventDefault(); // tab must never move focus, enter must never insert on its own
-  if (selectedTypeMode !== "code" || e.repeat) return;
+  const codeMode = selectedTypeMode === "code" && activeStep === null;
+  // tab only types in code mode, everywhere else it moves focus like normal so the page is never a keyboard trap
+  // and shift tab always leaves the text box
+  if (e.key === "Tab" && (!codeMode || e.shiftKey)) return;
+  e.preventDefault(); // enter must never insert on its own
+  if (!codeMode || e.repeat) return;
 
   const t = e.timeStamp;
   if (e.key === "Enter") {
@@ -361,6 +370,20 @@ hiddenInput.addEventListener("keydown", (e) => {
     const spaces = getTabInsertLength(session.target, session.typed.length);
     if (spaces > 0) dispatch({ kind: "insert", text: " ".repeat(spaces), t, source: "auto" });
   }
+});
+
+// dim the words with a hint whenever the text box isnt focused
+hiddenInput.addEventListener("focus", () => wordsWrapper.classList.remove("blurred"));
+hiddenInput.addEventListener("blur", () => {
+  // a finished test disables the box on purpose, thats not a lost focus
+  if (!testEnded) wordsWrapper.classList.add("blurred");
+});
+
+// typing a letter anywhere outside a button jumps back into the test
+document.addEventListener("keydown", (e) => {
+  if (e.target === hiddenInput || hiddenInput.disabled) return;
+  if (e.target instanceof HTMLButtonElement) return;
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) hiddenInput.focus();
 });
 
 // kick off the first test on page load

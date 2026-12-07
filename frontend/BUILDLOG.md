@@ -72,3 +72,14 @@ the stats panel shows a keyboard heatmap where brighter keys cost more, with the
 the hard part was proving drills actually work and not just that i got warmed up. so the experiment splits my ten weakest pairs into two matched groups by coin flip, drills only ever train one group, and longer probe tests mix both groups equally. if the drilled group improves more than the untouched group, that difference is the drill effect and general practice cancels out. drills and probes also use different words so i cant just memorise the probe words, and drill words that contain an untouched pair get skipped. the result comes with a 95% bootstrap interval.
 
 before trusting it on myself i tested the analysis against a fake typist. when drilling lowers the typists error rate the analysis finds an effect, and when drilling does nothing the interval includes zero. those are unit tests now so the measurement cant quietly break.
+
+### session 10, shipping it
+set up github pages through the ci workflow, it only deploys when every check on main passes so the live site is always a version that passed.
+
+did an accessibility pass. the untyped letters were #444 on almost black, about 2 to 1 contrast, which is way under the 4.5 to 1 minimum, bumped them to #808080. mode buttons got brighter too. buttons get a visible focus ring for keyboard users. tab used to be blocked everywhere, which made the page a keyboard trap, now tab only types in code mode and shift tab always gets you out. the target text is now readable by screen readers, and when the text box loses focus the words dim with a hint on how to get back.
+
+fixed a few things i found while recording the demo. a typo on the very last char used to end the test before you could fix it, now the last char has to be right. a wrapped line could start with a blank space, now the space sticks to the end of its word. the window used to jump when results or stats opened because it was centered vertically, now its pinned to the top. the graph got a max wpm label and a time label.
+
+added a benchmark script for the engine so the latency claim in the readme has a number behind it, about 2 microseconds per keystroke.
+
+wrote the readme with a demo gif, why this exists, architecture, and results.

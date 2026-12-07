@@ -18,6 +18,13 @@ describe('basic typing', () => {
     expect(s.finishedAt).toBeNull();
   });
 
+  it('waits for the last char to be right before finishing', () => {
+    const wrong = replay('ab', [key('a', 0), key('x', 1)]);
+    expect(wrong.finishedAt).toBeNull();
+    const fixed = replay('ab', [key('a', 0), key('x', 1), bs(2), key('b', 3)]);
+    expect(fixed.finishedAt).toBe(3);
+  });
+
   it('ignores input once finished', () => {
     const done = replay('a', [key('a', 0)]);
     expect(applyInput(done, key('b', 5))).toBe(done);

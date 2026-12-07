@@ -14,7 +14,8 @@ export function renderWords(target: readonly string[]): string {
   let word = "";
   target.forEach((ch) => {
     if (ch === " ") {
-      html += `<span class="word">${word}</span><span class="char space">&nbsp;</span>`;
+      // the space rides at the end of its word so a wrapped line never starts with a blank
+      html += `<span class="word">${word}<span class="char space">&nbsp;</span></span>`;
       word = "";
     } else {
       word += `<span class="char">${escapeHtml(ch)}</span>`;

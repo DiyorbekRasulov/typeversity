@@ -3,11 +3,12 @@ body {
   color: #33ff33;
   font-family: "Courier New", monospace;
   display: flex;
-  align-items: center;
+  align-items: flex-start; /* pinned to the top so the window doesnt jump when results or stats open */
   justify-content: center;
   min-height: 100vh;
   margin: 0;
-  padding: 20px;
+  padding: 6vh 20px 20px;
+  box-sizing: border-box;
 }
 
 #terminalWindow {
@@ -77,7 +78,7 @@ body {
 
 .modeBtn {
   background: #1a1a1a;
-  color: #666;
+  color: #9a9a9a;
   border: 1px solid #333;
   padding: 6px 14px;
   border-radius: 4px;
@@ -126,7 +127,7 @@ body {
 
 .char {
   white-space: pre;
-  color: #444;
+  color: #808080;
 }
 
 .char.correct {
@@ -228,7 +229,7 @@ body {
   min-height: 20px;
 }
 .char.newline {
-  color: #333;
+  color: #666;
 }
 
 /* no blinking or sliding for people who turned motion off */
@@ -339,4 +340,46 @@ body {
 /* dark text once the key is bright enough that light text would be hard to read */
 .hkey.hot {
   color: #000;
+}
+
+/* a clear focus ring for keyboard users, mouse clicks dont show it */
+button:focus-visible {
+  outline: 2px solid #ffbd2e;
+  outline-offset: 2px;
+}
+
+/* when the text box loses focus the words dim and a hint says how to get back */
+#wordsWrapper.blurred #wordsDisplay {
+  opacity: 0.35;
+}
+
+#wordsWrapper.blurred::after {
+  content: "click here or press any letter to keep typing";
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #d1d0c5;
+  font-size: 16px;
+}
+
+#wordsWrapper.blurred #caret {
+  visibility: hidden;
+}
+
+#keyHint {
+  color: #9a9a9a;
+  font-size: 12px;
+  margin-top: 14px;
+}
+
+/* readable by screen readers, invisible on screen */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
