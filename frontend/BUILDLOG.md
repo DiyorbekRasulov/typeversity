@@ -59,3 +59,16 @@ fixed two bugs that were there before. accuracy forgot mistakes once you backspa
 the caret now moves with transform instead of left and top so it doesnt force layout, and only the chars that changed get repainted instead of rebuilding the whole display every keystroke. caret blink turns off for reduced motion.
 
 added vitest with tests for the engine, stats, input mapping, auto indent, generators and rendering, plus a github actions workflow that runs lint, typecheck, tests and build on every push.
+
+### session 9, adaptive drills, heatmap, and the experiment
+picked one headline feature instead of ten, adaptive drills that go after my weakest letter pairs.
+
+every finished test now gets saved to localStorage, the target text plus every keystroke with its timing. from that the app scores each key and each letter pair by expected cost per keystroke, the average time it takes plus the error rate priced at about a second per mistake, since fixing a typo means noticing it, backspacing and retyping. keys i have barely typed get blended toward my overall average so one unlucky miss doesnt make a key look like my worst one.
+
+drill mode takes my five most expensive pairs and builds 30 words around them from a bigger pool of about a thousand common words, cycling through the pairs so each one gets the same reps. it waits until i have a few hundred keystrokes of history before it starts adapting.
+
+the stats panel shows a keyboard heatmap where brighter keys cost more, with the number on each key so colour isnt the only signal, plus a table of my weakest pairs and an export button.
+
+the hard part was proving drills actually work and not just that i got warmed up. so the experiment splits my ten weakest pairs into two matched groups by coin flip, drills only ever train one group, and longer probe tests mix both groups equally. if the drilled group improves more than the untouched group, that difference is the drill effect and general practice cancels out. drills and probes also use different words so i cant just memorise the probe words, and drill words that contain an untouched pair get skipped. the result comes with a 95% bootstrap interval.
+
+before trusting it on myself i tested the analysis against a fake typist. when drilling lowers the typists error rate the analysis finds an effect, and when drilling does nothing the interval includes zero. those are unit tests now so the measurement cant quietly break.

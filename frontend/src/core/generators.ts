@@ -11,8 +11,8 @@ export function pick<T>(items: readonly T[], rng: Rng = Math.random): T {
   return item;
 }
 
-export function generateWords(count = 50, rng: Rng = Math.random): string {
-  return Array.from({ length: count }, () => pick(wordList, rng)).join(" ");
+export function generateWords(count = 50, rng: Rng = Math.random, pool: readonly string[] = wordList): string {
+  return Array.from({ length: count }, () => pick(pool, rng)).join(" ");
 }
 
 export function generateCodeSnippet(language: Language | "any" = "any", rng: Rng = Math.random): string {

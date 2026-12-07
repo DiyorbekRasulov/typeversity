@@ -1,17 +1,29 @@
 import "./style.css";
 import type { Language } from "./data/codeSnippets";
+import { drillWords } from "./data/drillWords";
 import { getEnterInsertLength, getTabInsertLength } from "./core/autoIndent";
+import { buildDrill } from "./core/drill";
+import { newExperiment, nextStep, PLAN, recordStep, textForStep, WORDS_PER_SESSION } from "./core/experiment";
 import { generateCodeSnippet, generateDefinition, generateWords } from "./core/generators";
+import { appendHistory, fromSaved, toSaved, type SessionTag } from "./core/history";
 import { mapBeforeInput, mapCompositionEnd } from "./core/inputMap";
 import { applyInput, charStatus, createSession, type InputEvent, type Session } from "./core/session";
-import { sessionStats, wpmSample, type WpmSample } from "./core/stats";
+import { keyStats, sessionStats, wpmSample, type WpmSample } from "./core/stats";
+import { isDrillable, rankWeakness } from "./core/weakness";
 import { updateCaretPosition } from "./ui/caret";
+import { renderExperiment } from "./ui/experimentView";
+import { renderHeatmap, renderWeakList } from "./ui/heatmap";
 import { renderWpmGraph } from "./ui/renderGraph";
 import { renderCode, renderWords } from "./ui/renderTarget";
+import { downloadExport, loadExperiment, loadHistory, saveExperiment, saveHistory } from "./ui/storage";
 import { createTimer, type Timer } from "./ui/timer";
 
 const TIME_OPTIONS = [15, 30, 60, 120] as const;
-const TYPE_MODES = ["words", "code", "definitions"] as const;
+const TYPE_MODES = ["words", "code", "definitions", "drill"] as const;
+const DRILL_TARGETS = 5;
+const MIN_KEYSTROKES_TO_SAVE = 10;
+// drills need some history before your weak spots mean anything
+const MIN_HISTORY_KEYSTROKES = 300;
 const LANGUAGE_OPTIONS = ["any", "javascript", "python", "java"] as const;
 
 type TypeMode = (typeof TYPE_MODES)[number];
@@ -26,6 +38,9 @@ let samples: WpmSample[] = [];
 let charEls: HTMLElement[] = [];
 let lastKeyRepeat = false;
 let testEnded = false;
+let history = loadHistory();
+let experiment = loadExperiment();
+let activeStep: SessionTag | null = null; // set while an experiment session is running
 
 function $<T extends HTMLElement>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -59,7 +74,9 @@ $("#app").innerHTML = `
       <div id="resultsDisplay" aria-live="polite"></div>
       <div id="restartLine">
         <button id="restartBtn">$ retry</button>
+        <button id="statsBtn" aria-expanded="false" aria-controls="statsPanel">$ stats</button>
       </div>
+      <div id="statsPanel" hidden></div>
     </div>
   </div>
 `;
@@ -75,6 +92,8 @@ const hiddenInput = $<HTMLTextAreaElement>("#hiddenInput");
 const timerDisplay = $("#timerDisplay");
 const resultsDisplay = $("#resultsDisplay");
 const restartBtn = $("#restartBtn");
+const statsBtn = $("#statsBtn");
+const statsPanel = $("#statsPanel");
 
 // builds a row of buttons and calls onPick with the chosen value
 function buildButtons<T extends string | number>(container: HTMLElement, options: readonly T[], onPick: (value: T) => void): void {
@@ -86,6 +105,7 @@ function buildButtons<T extends string | number>(container: HTMLElement, options
     btn.dataset.value = String(option);
     btn.addEventListener("click", () => {
       onPick(option);
+      activeStep = null;
       startNewTest();
     });
     container.appendChild(btn);
@@ -104,8 +124,27 @@ document.addEventListener("click", (e) => {
   if (!hiddenInput.disabled) hiddenInput.focus();
 });
 
+// picks your weakest letter pairs from recent history and builds words around them
+function generateDrill(): { text: string; term: string } {
+  const recent = history.slice(-50).map(fromSaved);
+  const keystrokes = recent.reduce((n, s) => n + s.keystrokes.length, 0);
+  if (keystrokes < MIN_HISTORY_KEYSTROKES) {
+    const left = MIN_HISTORY_KEYSTROKES - keystrokes;
+    return { text: generateWords(WORDS_PER_SESSION, Math.random, drillWords), term: `warming up, ${left} more keystrokes until drills adapt to you` };
+  }
+  const targets = rankWeakness(keyStats(recent).bigrams, isDrillable)
+    .slice(0, DRILL_TARGETS)
+    .map((w) => w.gram);
+  return { text: buildDrill(targets, drillWords, WORDS_PER_SESSION, Math.random), term: `drilling: ${targets.join(" ")}` };
+}
+
 // returns the target text for the current mode, and the term heading for definitions
 function generateTarget(): { text: string; term: string } {
+  if (activeStep !== null) {
+    const n = experiment.sessions.length + 1;
+    return { text: textForStep(experiment, activeStep, drillWords, Math.random), term: `experiment ${n}/${PLAN.length}: ${activeStep}` };
+  }
+  if (selectedTypeMode === "drill") return generateDrill();
   if (selectedTypeMode === "code") return { text: generateCodeSnippet(selectedLanguage), term: "" };
   if (selectedTypeMode === "definitions") {
     const pair = generateDefinition();
@@ -156,7 +195,10 @@ function startNewTest(): void {
   hiddenInput.value = "";
   hiddenInput.disabled = false;
   resultsDisplay.innerHTML = "";
-  timerDisplay.textContent = String(selectedDuration);
+  // drills and experiment sessions run until the text is done so every session is the same length
+  const timed = selectedTypeMode !== "drill" && activeStep === null;
+  timerDisplay.textContent = timed ? String(selectedDuration) : "0";
+  modeSelector.style.display = timed ? "flex" : "none";
 
   const codeMode = selectedTypeMode === "code";
   wordsWrapper.classList.toggle("code-mode", codeMode);
@@ -168,7 +210,7 @@ function startNewTest(): void {
   termDisplay.textContent = term ? `> ${term}` : "";
 
   timer = createTimer(
-    selectedDuration,
+    timed ? selectedDuration : null,
     (remaining) => {
       timerDisplay.textContent = String(remaining);
       samples.push(wpmSample(session, performance.now()));
@@ -200,7 +242,9 @@ function endTest(): void {
   timer?.stop();
   hiddenInput.disabled = true;
 
-  const stats = sessionStats(session, performance.now());
+  const now = performance.now();
+  const stats = sessionStats(session, now);
+  const experimentNote = saveSession(now);
   const pasteNote = session.ignored.paste > 0 ? `<p>paste blocked: ${session.ignored.paste}x</p>` : "";
 
   resultsDisplay.innerHTML = `
@@ -208,10 +252,75 @@ function endTest(): void {
     <p>wpm: ${Math.round(stats.wpm)}</p>
     <p>accuracy: ${Math.round(stats.accuracy * 100)}%</p>
     ${pasteNote}
+    ${experimentNote}
     <div id="graphContainer">${renderWpmGraph(samples)}</div>
   `;
-  restartBtn.focus();
+  const next = resultsDisplay.querySelector<HTMLButtonElement>("[data-action]");
+  (next ?? restartBtn).focus();
+  if (!statsPanel.hidden) renderStats();
 }
+
+// stores the finished test, and moves the experiment along if this was one of its sessions
+function saveSession(now: number): string {
+  if (session.keystrokes.length < MIN_KEYSTROKES_TO_SAVE) return "";
+  const mode = activeStep !== null ? "experiment" : selectedTypeMode;
+  const saved = toSaved(session, mode, Date.now(), now, activeStep ?? undefined);
+  history = appendHistory(history, saved);
+  saveHistory(history);
+
+  if (activeStep === null) return "";
+  // only a finished text counts, a session abandoned halfway would skew the measurement
+  if (session.finishedAt === null) return "";
+  experiment = recordStep(experiment, saved, drillWords, Math.random);
+  saveExperiment(experiment);
+  activeStep = nextStep(experiment);
+  if (activeStep === null) return `<p>experiment done, open stats to see the result</p>`;
+  return `<p>experiment ${experiment.sessions.length}/${PLAN.length} done</p><button class="linkBtn" data-action="experiment-next">$ next: ${activeStep}</button>`;
+}
+
+function renderStats(): void {
+  const all = history.map(fromSaved);
+  const { keys, bigrams } = keyStats(all);
+  statsPanel.innerHTML = `
+    <h2>stats</h2>
+    <p>${history.length} tests saved in this browser</p>
+    ${renderHeatmap(rankWeakness(keys, (k) => /^[a-z]$/.test(k)))}
+    <h2>weakest letter pairs</h2>
+    ${renderWeakList(rankWeakness(bigrams, isDrillable).filter((w) => w.attempts >= 3).slice(0, 8))}
+    ${renderExperiment(experiment)}
+    <div class="actions"><button class="linkBtn" data-action="export">$ export data</button></div>
+  `;
+}
+
+statsBtn.addEventListener("click", () => {
+  statsPanel.hidden = !statsPanel.hidden;
+  statsBtn.setAttribute("aria-expanded", String(!statsPanel.hidden));
+  if (!statsPanel.hidden) renderStats();
+});
+
+// one listener for every action button inside the results and stats panels
+function handleAction(e: Event): void {
+  const btn = e.target instanceof HTMLElement ? e.target.closest<HTMLButtonElement>("[data-action]") : null;
+  if (!btn) return;
+  const action = btn.dataset.action;
+  if (action === "export") downloadExport(history, experiment);
+  if (action === "experiment-reset") {
+    experiment = newExperiment();
+    saveExperiment(experiment);
+    activeStep = null;
+    renderStats();
+  }
+  if (action === "experiment-next") {
+    activeStep = nextStep(experiment);
+    if (activeStep === null) return;
+    statsPanel.hidden = true;
+    statsBtn.setAttribute("aria-expanded", "false");
+    startNewTest();
+  }
+}
+
+resultsDisplay.addEventListener("click", handleAction);
+statsPanel.addEventListener("click", handleAction);
 
 // the browser tells us exactly what kind of input this is, so we never have to diff the textarea
 hiddenInput.addEventListener("beforeinput", (e) => {

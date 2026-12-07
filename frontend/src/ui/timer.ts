@@ -1,12 +1,12 @@
-// simple countdown timer, duration is in seconds
-// onTick fires every second with the remaining time, onComplete fires once at zero
+// one second ticker for the test
+// with a duration it counts down and calls onComplete at zero, with null it just counts up
 export interface Timer {
   start: () => void;
   stop: () => void;
 }
 
-export function createTimer(duration: number, onTick: (remaining: number) => void, onComplete: () => void): Timer {
-  let remaining = duration;
+export function createTimer(duration: number | null, onTick: (shown: number) => void, onComplete: () => void): Timer {
+  let elapsed = 0;
   let intervalId: ReturnType<typeof setInterval> | null = null;
 
   function stop(): void {
@@ -19,9 +19,9 @@ export function createTimer(duration: number, onTick: (remaining: number) => voi
   function start(): void {
     if (intervalId !== null) return;
     intervalId = setInterval(() => {
-      remaining -= 1;
-      onTick(remaining);
-      if (remaining <= 0) {
+      elapsed += 1;
+      onTick(duration === null ? elapsed : duration - elapsed);
+      if (duration !== null && elapsed >= duration) {
         stop();
         onComplete();
       }
