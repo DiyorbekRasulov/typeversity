@@ -15,7 +15,16 @@ import { renderExperiment } from "./ui/experimentView";
 import { renderHeatmap, renderWeakList } from "./ui/heatmap";
 import { renderWpmGraph } from "./ui/renderGraph";
 import { renderCode, renderWords } from "./ui/renderTarget";
-import { downloadExport, loadExperiment, loadHistory, saveExperiment, saveHistory } from "./ui/storage";
+import { cleanName, mergeImport, TEXT_SIZES } from "./core/settings";
+import {
+  downloadExport,
+  loadExperiment,
+  loadHistory,
+  loadSettings,
+  saveExperiment,
+  saveHistory,
+  saveSettings,
+} from "./ui/storage";
 import { createTimer, type Timer } from "./ui/timer";
 
 const TIME_OPTIONS = [15, 30, 60, 120] as const;
@@ -40,6 +49,7 @@ let lastKeyRepeat = false;
 let testEnded = false;
 let history = loadHistory();
 let experiment = loadExperiment();
+let settings = loadSettings();
 let activeStep: SessionTag | null = null; // set while an experiment session is running
 
 function $<T extends HTMLElement>(selector: string): T {
@@ -57,10 +67,10 @@ $("#app").innerHTML = `
         <span class="dot yellow"></span>
         <span class="dot green"></span>
       </div>
-      <div id="terminalTitle">guest@typeversity: ~</div>
+      <div id="terminalTitle"><span class="userName"></span>@typeversity: ~</div>
     </div>
     <div id="terminalBody">
-      <div id="promptLine">guest@typeversity:~$ <span id="promptCommand">run typing_test</span></div>
+      <div id="promptLine"><span class="userName"></span>@typeversity:~$ <span id="promptCommand">run typing_test</span></div>
       <div id="typeModeSelector" role="group" aria-label="mode"></div>
       <div id="languageSelector" role="group" aria-label="language"></div>
       <div id="termDisplay"></div>
@@ -78,6 +88,7 @@ $("#app").innerHTML = `
         <button id="statsBtn" aria-expanded="false" aria-controls="statsPanel">$ stats</button>
       </div>
       <div id="statsPanel" hidden></div>
+      <input id="importFile" type="file" accept="application/json,.json" hidden />
       <div id="keyHint">esc restart · shift+tab leave the text box · everything is saved in this browser only</div>
     </div>
   </div>
@@ -97,6 +108,14 @@ const restartBtn = $("#restartBtn");
 const statsBtn = $("#statsBtn");
 const statsPanel = $("#statsPanel");
 const targetText = $("#targetText");
+const importFile = $<HTMLInputElement>("#importFile");
+
+// puts the saved name in the prompt and the saved text size on the page
+function applySettings(): void {
+  document.querySelectorAll(".userName").forEach((el) => (el.textContent = settings.name));
+  document.body.dataset.size = settings.textSize;
+}
+applySettings();
 
 // builds a row of buttons and calls onPick with the chosen value
 function buildButtons<T extends string | number>(container: HTMLElement, options: readonly T[], onPick: (value: T) => void): void {
@@ -123,7 +142,7 @@ restartBtn.addEventListener("click", startNewTest);
 
 // clicking anywhere that isnt a button puts focus back on the typing input
 document.addEventListener("click", (e) => {
-  if (e.target instanceof HTMLButtonElement) return;
+  if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
   if (!hiddenInput.disabled) hiddenInput.focus();
 });
 
@@ -283,6 +302,8 @@ function saveSession(now: number): string {
   return `<p>experiment ${experiment.sessions.length}/${PLAN.length} done</p><button class="linkBtn" data-action="experiment-next">$ next: ${activeStep}</button>`;
 }
 
+let settingsNote = "";
+
 function renderStats(): void {
   const all = history.map(fromSaved);
   const { keys, bigrams } = keyStats(all);
@@ -293,8 +314,23 @@ function renderStats(): void {
     <h2>weakest letter pairs</h2>
     ${renderWeakList(rankWeakness(bigrams, isDrillable).filter((w) => w.attempts >= 3).slice(0, 8))}
     ${renderExperiment(experiment)}
-    <div class="actions"><button class="linkBtn" data-action="export">$ export data</button></div>
+    <h2>settings</h2>
+    <p><label for="nameInput">name</label> <input id="nameInput" maxlength="16" spellcheck="false" autocomplete="off" value="${settings.name}" /></p>
+    <p>text size ${TEXT_SIZES.map((sz) => `<button class="modeBtn${sz === settings.textSize ? " active" : ""}" data-action="size" data-size="${sz}" aria-pressed="${sz === settings.textSize}">${sz}</button>`).join(" ")}</p>
+    <div class="actions">
+      <button class="linkBtn" data-action="export">$ export data</button>
+      <button class="linkBtn" data-action="import">$ import data</button>
+      <button class="linkBtn" data-action="reset-data">$ reset data</button>
+    </div>
+    <p id="settingsNote" aria-live="polite">${settingsNote}</p>
   `;
+  const nameInput = statsPanel.querySelector<HTMLInputElement>("#nameInput");
+  nameInput?.addEventListener("change", () => {
+    settings = { ...settings, name: cleanName(nameInput.value) };
+    nameInput.value = settings.name;
+    saveSettings(settings);
+    applySettings();
+  });
 }
 
 statsBtn.addEventListener("click", () => {
@@ -309,6 +345,23 @@ function handleAction(e: Event): void {
   if (!btn) return;
   const action = btn.dataset.action;
   if (action === "export") downloadExport(history, experiment);
+  if (action === "import") importFile.click();
+  if (action === "size") {
+    const size = TEXT_SIZES.find((sz) => sz === btn.dataset.size);
+    if (size) settings = { ...settings, textSize: size };
+    saveSettings(settings);
+    applySettings();
+    renderStats();
+    startNewTest(); // the caret position depends on the text size, so redraw the test
+  }
+  if (action === "reset-data" && window.confirm("delete all saved tests and the experiment from this browser?")) {
+    history = [];
+    experiment = newExperiment();
+    saveHistory(history);
+    saveExperiment(experiment);
+    settingsNote = "all saved data deleted";
+    renderStats();
+  }
   if (action === "experiment-reset") {
     experiment = newExperiment();
     saveExperiment(experiment);
@@ -323,6 +376,24 @@ function handleAction(e: Event): void {
     startNewTest();
   }
 }
+
+// reading the chosen export file, merging it in, then showing how many tests were new
+importFile.addEventListener("change", () => {
+  const file = importFile.files?.[0];
+  importFile.value = "";
+  if (!file) return;
+  void file.text().then((raw) => {
+    const result = mergeImport(raw, history, experiment);
+    if (result) {
+      history = result.history;
+      experiment = result.experiment;
+      saveHistory(history);
+      saveExperiment(experiment);
+    }
+    settingsNote = result ? `imported ${result.added} new tests` : "that file isnt a typeversity export";
+    renderStats();
+  });
+});
 
 resultsDisplay.addEventListener("click", handleAction);
 statsPanel.addEventListener("click", handleAction);
@@ -382,7 +453,7 @@ hiddenInput.addEventListener("blur", () => {
 // typing a letter anywhere outside a button jumps back into the test
 document.addEventListener("keydown", (e) => {
   if (e.target === hiddenInput || hiddenInput.disabled) return;
-  if (e.target instanceof HTMLButtonElement) return;
+  if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
   if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) hiddenInput.focus();
 });
 

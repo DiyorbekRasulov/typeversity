@@ -104,7 +104,7 @@ body {
 
 #wordsWrapper {
   position: relative;
-  font-size: 22px;
+  font-size: var(--type-size, 22px);
   line-height: 1.7;
   letter-spacing: 1px;
   margin-bottom: 10px;
@@ -116,7 +116,7 @@ body {
 }
 
 #wordsWrapper.code-mode {
-  font-size: 17px;
+  font-size: calc(var(--type-size, 22px) * 0.78);
   line-height: 1.6;
 }
 
@@ -148,8 +148,8 @@ body {
   position: absolute;
   left: 0;
   top: 0;
-  width: 10px;
-  height: 24px;
+  width: 0.45em;
+  height: 1.1em;
   background: #33ff33;
   opacity: 0.8;
   animation: blink 1s steps(1) infinite;
@@ -382,4 +382,25 @@ button:focus-visible {
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
+}
+
+/* text size setting, everything in the typing area scales from this one value */
+body[data-size="s"] { --type-size: 18px; }
+body[data-size="m"] { --type-size: 22px; }
+body[data-size="l"] { --type-size: 28px; }
+
+#nameInput {
+  background: #1a1a1a;
+  color: #33ff33;
+  border: 1px solid #333;
+  border-radius: 4px;
+  font-family: "Courier New", monospace;
+  font-size: 14px;
+  padding: 4px 8px;
+  width: 16ch;
+}
+
+#nameInput:focus-visible {
+  outline: 2px solid #ffbd2e;
+  outline-offset: 2px;
 }

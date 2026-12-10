@@ -1,8 +1,10 @@
 import { parseExperiment, type Experiment } from "../core/experiment";
 import { parseHistory, type SavedSession } from "../core/history";
+import { parseSettings, type Settings } from "../core/settings";
 
 const HISTORY_KEY = "typeversity.history.v1";
 const EXPERIMENT_KEY = "typeversity.experiment.v1";
+const SETTINGS_KEY = "typeversity.settings.v1";
 
 // localStorage can throw in private browsing or when full, the app should keep working either way
 function read(key: string): string | null {
@@ -25,6 +27,8 @@ export const loadHistory = (): SavedSession[] => parseHistory(read(HISTORY_KEY))
 export const saveHistory = (h: readonly SavedSession[]): void => write(HISTORY_KEY, h);
 export const loadExperiment = (): Experiment => parseExperiment(read(EXPERIMENT_KEY));
 export const saveExperiment = (e: Experiment): void => write(EXPERIMENT_KEY, e);
+export const loadSettings = (): Settings => parseSettings(read(SETTINGS_KEY));
+export const saveSettings = (s: Settings): void => write(SETTINGS_KEY, s);
 
 // downloads everything as one json file, this is what the analyze script reads
 export function downloadExport(history: readonly SavedSession[], experiment: Experiment): void {

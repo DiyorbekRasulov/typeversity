@@ -86,3 +86,12 @@ wrote the readme with a demo gif, why this exists, architecture, and results.
 
 ### session 11, fixing the first deploy
 the first deploy failed because github pages wasnt turned on yet when the workflow ran. rerunning just the deploy job a day later failed too, because the built site artifact only lives for one day by default and it had already expired. bumped the retention to a week, added a concurrency group so two quick pushes cant race each other to the live site, and moved every action to its newest major version since the old ones were running on a deprecated node. also added a favicon so the browser stops logging a 404, and a description for link previews.
+
+### session 12, personalization without accounts
+wanted personalization but didnt want to add accounts yet, since the whole point is that it works on the first click with no signup. so settings live in localStorage like everything else.
+
+you can set a name that replaces guest in the shell prompt and title bar. it gets cleaned to lowercase letters, numbers and underscores, max 16, same idea as a unix username, which also means it can never inject html. text size has small, medium and large, and everything in the typing area including the caret scales off one css variable.
+
+added import next to export. the main thing accounts would give me is keeping my history across computers, and export plus import covers that with no backend. importing merges instead of replacing, a test that already exists is matched by its timestamp and text so importing the same file twice doesnt duplicate anything. experiments cant really be merged session by session so it keeps whichever one got further. also added a reset data button with a confirm step.
+
+found a bug while doing this, the page grabbed focus back to the typing box on every click and every letter key, so you couldnt type in the name box. inputs are now skipped.
