@@ -5,7 +5,8 @@ import { getEnterInsertLength, getTabInsertLength } from "./core/autoIndent";
 import { buildDrill } from "./core/drill";
 import { newExperiment, nextStep, PLAN, recordStep, textForStep, WORDS_PER_SESSION } from "./core/experiment";
 import { generateCodeSnippet, generateDefinition, generateWords } from "./core/generators";
-import { appendHistory, fromSaved, toSaved, type SessionTag } from "./core/history";
+import { describeLead, describeResult, ghostTyped, makeGhost, type Ghost } from "./core/ghost";
+import { appendHistory, fromSaved, toSaved, type SavedSession, type SessionTag } from "./core/history";
 import { mapBeforeInput, mapCompositionEnd } from "./core/inputMap";
 import { applyInput, charStatus, createSession, type InputEvent, type Session } from "./core/session";
 import { keyStats, sessionStats, wpmSample, type WpmSample } from "./core/stats";
@@ -51,6 +52,9 @@ let history = loadHistory();
 let experiment = loadExperiment();
 let settings = loadSettings();
 let activeStep: SessionTag | null = null; // set while an experiment session is running
+let race: { ghost: Ghost; label: string } | null = null; // set while racing a past run
+let ghostFrame = 0;
+let ghostPos = 0;
 
 function $<T extends HTMLElement>(selector: string): T {
   const el = document.querySelector<T>(selector);
@@ -76,8 +80,10 @@ $("#app").innerHTML = `
       <div id="termDisplay"></div>
       <div id="modeSelector" role="group" aria-label="seconds"></div>
       <div id="timerDisplay" aria-label="seconds left"></div>
+      <div id="raceStatus" aria-hidden="true" hidden></div>
       <div id="wordsWrapper">
         <div id="wordsDisplay" aria-hidden="true"></div>
+        <div id="ghostCaret" hidden></div>
         <div id="caret"></div>
       </div>
       <div id="targetText" class="srOnly"></div>
@@ -101,6 +107,8 @@ const modeSelector = $("#modeSelector");
 const wordsWrapper = $("#wordsWrapper");
 const wordsDisplay = $("#wordsDisplay");
 const caret = $("#caret");
+const ghostCaret = $("#ghostCaret");
+const raceStatus = $("#raceStatus");
 const hiddenInput = $<HTMLTextAreaElement>("#hiddenInput");
 const timerDisplay = $("#timerDisplay");
 const resultsDisplay = $("#resultsDisplay");
@@ -128,6 +136,7 @@ function buildButtons<T extends string | number>(container: HTMLElement, options
     btn.addEventListener("click", () => {
       onPick(option);
       activeStep = null;
+      race = null;
       startNewTest();
     });
     container.appendChild(btn);
@@ -162,6 +171,7 @@ function generateDrill(): { text: string; term: string } {
 
 // returns the target text for the current mode, and the term heading for definitions
 function generateTarget(): { text: string; term: string } {
+  if (race) return { text: race.ghost.text, term: `racing ${race.label}, pick a mode to leave` };
   if (activeStep !== null) {
     const n = experiment.sessions.length + 1;
     return { text: textForStep(experiment, activeStep, drillWords, Math.random), term: `experiment ${n}/${PLAN.length}: ${activeStep}` };
@@ -201,13 +211,53 @@ function dispatch(ev: InputEvent): void {
   const hi = Math.max(before.typed.length, session.typed.length);
   paintRange(lo, hi);
   updateCaretPosition(caret, charEls, session.typed.length);
+  if (race) {
+    if (before.startedAt === null) ghostFrame = requestAnimationFrame(moveGhost);
+    showLead();
+  }
 
   if (session.finishedAt !== null) endTest();
+}
+
+function raceMode(saved: SavedSession): TypeMode | undefined {
+  // experiment texts are left out, retyping them would train the pairs its meant to leave alone
+  return TYPE_MODES.find((m) => m === saved.mode);
+}
+
+function startRace(saved: SavedSession): void {
+  const mode = raceMode(saved);
+  const ghost = makeGhost(saved);
+  if (!mode || !ghost) return;
+  selectedTypeMode = mode;
+  activeStep = null;
+  const day = new Date(saved.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }).toLowerCase();
+  race = { ghost, label: `your ${Math.round(saved.wpm)} wpm run from ${day}` };
+  startNewTest();
+}
+
+// the ghost follows the clock and not a frame count, so a slow frame or a hidden tab cant slow it down
+function moveGhost(): void {
+  if (!race || testEnded || session.startedAt === null) return;
+  const elapsed = performance.now() - session.startedAt;
+  const pos = ghostTyped(race.ghost, elapsed);
+  if (pos !== ghostPos) {
+    ghostPos = pos;
+    updateCaretPosition(ghostCaret, charEls, pos);
+    showLead();
+  }
+  if (elapsed < race.ghost.finishMs) ghostFrame = requestAnimationFrame(moveGhost);
+}
+
+function showLead(): void {
+  if (!race) return;
+  const done = ghostPos === race.ghost.text.length;
+  raceStatus.textContent = `${done ? "ghost finished, " : ""}${describeLead(session.typed.length, ghostPos)}`;
 }
 
 // sets up a brand new test from scratch, used on load, mode change, and restart
 function startNewTest(): void {
   timer?.stop();
+  cancelAnimationFrame(ghostFrame);
 
   const { text, term } = generateTarget();
   session = createSession(text);
@@ -217,8 +267,8 @@ function startNewTest(): void {
   hiddenInput.value = "";
   hiddenInput.disabled = false;
   resultsDisplay.innerHTML = "";
-  // drills and experiment sessions run until the text is done so every session is the same length
-  const timed = selectedTypeMode !== "drill" && activeStep === null;
+  // drills, races and experiment sessions run until the text is done so every session is the same length
+  const timed = selectedTypeMode !== "drill" && activeStep === null && race === null;
   timerDisplay.textContent = timed ? String(selectedDuration) : "0";
   modeSelector.style.display = timed ? "flex" : "none";
 
@@ -229,6 +279,12 @@ function startNewTest(): void {
   charEls = Array.from(wordsDisplay.querySelectorAll<HTMLElement>(".char"));
   targetText.textContent = text;
   updateCaretPosition(caret, charEls, 0);
+
+  ghostPos = 0;
+  ghostCaret.hidden = race === null;
+  raceStatus.hidden = race === null;
+  raceStatus.textContent = "the ghost starts when you do";
+  if (race) updateCaretPosition(ghostCaret, charEls, 0);
 
   termDisplay.textContent = term ? `> ${term}` : "";
 
@@ -268,15 +324,17 @@ function endTest(): void {
 
   const now = performance.now();
   const stats = sessionStats(session, now);
-  const experimentNote = saveSession(now);
+  const raceNote = race ? `<p>${describeResult(stats.elapsedMs, race.ghost.finishMs)}</p>` : "";
+  const sessionNote = saveSession(now);
   const pasteNote = session.ignored.paste > 0 ? `<p>paste blocked: ${session.ignored.paste}x</p>` : "";
 
   resultsDisplay.innerHTML = `
     <h2>results</h2>
+    ${raceNote}
     <p>wpm: ${Math.round(stats.wpm)}</p>
     <p>accuracy: ${Math.round(stats.accuracy * 100)}%</p>
     ${pasteNote}
-    ${experimentNote}
+    ${sessionNote}
     <div id="graphContainer">${renderWpmGraph(samples)}</div>
   `;
   const next = resultsDisplay.querySelector<HTMLButtonElement>("[data-action]");
@@ -285,6 +343,7 @@ function endTest(): void {
 }
 
 // stores the finished test, and moves the experiment along if this was one of its sessions
+// gives back the html for whatever you can do next
 function saveSession(now: number): string {
   if (session.keystrokes.length < MIN_KEYSTROKES_TO_SAVE) return "";
   const mode = activeStep !== null ? "experiment" : selectedTypeMode;
@@ -292,7 +351,7 @@ function saveSession(now: number): string {
   history = appendHistory(history, saved);
   saveHistory(history);
 
-  if (activeStep === null) return "";
+  if (activeStep === null) return makeGhost(saved) ? `<button class="linkBtn" data-action="race-last">$ race this run</button>` : "";
   // only a finished text counts, a session abandoned halfway would skew the measurement
   if (session.finishedAt === null) return "";
   experiment = recordStep(experiment, saved, drillWords, Math.random);
@@ -344,6 +403,10 @@ function handleAction(e: Event): void {
   const btn = e.target instanceof HTMLElement ? e.target.closest<HTMLButtonElement>("[data-action]") : null;
   if (!btn) return;
   const action = btn.dataset.action;
+  if (action === "race-last") {
+    const last = history[history.length - 1];
+    if (last) startRace(last);
+  }
   if (action === "export") downloadExport(history, experiment);
   if (action === "import") importFile.click();
   if (action === "size") {
@@ -361,6 +424,10 @@ function handleAction(e: Event): void {
     saveExperiment(experiment);
     settingsNote = "all saved data deleted";
     renderStats();
+    if (race) {
+      race = null;
+      startNewTest();
+    }
   }
   if (action === "experiment-reset") {
     experiment = newExperiment();
@@ -371,6 +438,7 @@ function handleAction(e: Event): void {
   if (action === "experiment-next") {
     activeStep = nextStep(experiment);
     if (activeStep === null) return;
+    race = null;
     statsPanel.hidden = true;
     statsBtn.setAttribute("aria-expanded", "false");
     startNewTest();

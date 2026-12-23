@@ -156,6 +156,24 @@ body {
   transition: transform 0.08s ease;
 }
 
+/* an outline instead of a block, so the two carets differ by shape and not just colour */
+#ghostCaret {
+  position: absolute;
+  left: 0;
+  top: 0;
+  box-sizing: border-box;
+  width: 0.45em;
+  height: 1.1em;
+  border: 2px solid #ffbd2e;
+  transition: transform 0.08s ease;
+}
+
+#raceStatus {
+  color: #ffbd2e;
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+
 @keyframes blink {
   0%, 50% { opacity: 0.8; }
   51%, 100% { opacity: 0; }
@@ -236,6 +254,10 @@ body {
 @media (prefers-reduced-motion: reduce) {
   #caret {
     animation: none;
+    transition: none;
+  }
+
+  #ghostCaret {
     transition: none;
   }
 }
