@@ -95,3 +95,14 @@ you can set a name that replaces guest in the shell prompt and title bar. it get
 added import next to export. the main thing accounts would give me is keeping my history across computers, and export plus import covers that with no backend. importing merges instead of replacing, a test that already exists is matched by its timestamp and text so importing the same file twice doesnt duplicate anything. experiments cant really be merged session by session so it keeps whichever one got further. also added a reset data button with a confirm step.
 
 found a bug while doing this, the page grabbed focus back to the typing box on every click and every letter key, so you couldnt type in the name box. inputs are now skipped.
+
+### session 13, racing my past self
+added ghost racing. after a test theres a race this run button, and the stats panel lists my last five runs. racing one brings back the same text with a second amber caret that replays exactly how i typed it, with a line saying how many chars im ahead or behind.
+
+history already saved every keystroke with its time, so the ghost needed no new storage and works on runs from before this feature existed. two things arent saved though. backspaces arent, so when the ghost fixes a mistake it jumps back on the next key instead of stepping back. auto indent in code mode isnt either, but it always follows an enter so the ghost works it out from the text.
+
+the tricky part was the finish line. most timed runs stop halfway through the text, so there was nothing fair to compare. now the race only covers the words the ghost finished, runs with no time limit, and whoever gets to the end first wins. a test checks that the real engine and the ghost finish at the same moment when given the same keys.
+
+experiment runs cant be raced, because retyping those texts would train the letter pairs the experiment is supposed to leave alone.
+
+this is also the first feature i did through a branch and a pull request instead of pushing straight to main.

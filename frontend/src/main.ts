@@ -32,6 +32,7 @@ const TIME_OPTIONS = [15, 30, 60, 120] as const;
 const TYPE_MODES = ["words", "code", "definitions", "drill"] as const;
 const DRILL_TARGETS = 5;
 const MIN_KEYSTROKES_TO_SAVE = 10;
+const RACE_LIST_SIZE = 5;
 // drills need some history before your weak spots mean anything
 const MIN_HISTORY_KEYSTROKES = 300;
 const LANGUAGE_OPTIONS = ["any", "javascript", "python", "java"] as const;
@@ -224,14 +225,16 @@ function raceMode(saved: SavedSession): TypeMode | undefined {
   return TYPE_MODES.find((m) => m === saved.mode);
 }
 
+const dayOf = (saved: SavedSession): string =>
+  new Date(saved.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }).toLowerCase();
+
 function startRace(saved: SavedSession): void {
   const mode = raceMode(saved);
   const ghost = makeGhost(saved);
   if (!mode || !ghost) return;
   selectedTypeMode = mode;
   activeStep = null;
-  const day = new Date(saved.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }).toLowerCase();
-  race = { ghost, label: `your ${Math.round(saved.wpm)} wpm run from ${day}` };
+  race = { ghost, label: `your ${Math.round(saved.wpm)} wpm run from ${dayOf(saved)}` };
   startNewTest();
 }
 
@@ -363,6 +366,23 @@ function saveSession(now: number): string {
 
 let settingsNote = "";
 
+// the newest few runs that can be raced, each button carries its index in history
+function renderRaceList(): string {
+  const rows: string[] = [];
+  for (let i = history.length - 1; i >= 0 && rows.length < RACE_LIST_SIZE; i--) {
+    const saved = history[i];
+    const mode = saved && raceMode(saved);
+    if (!mode || !makeGhost(saved)) continue;
+    const wpm = Math.round(saved.wpm);
+    const day = dayOf(saved);
+    rows.push(
+      `<tr><td>${day}</td><td>${mode}</td><td>${wpm}</td><td><button class="linkBtn" data-action="race" data-index="${i}" aria-label="race your ${wpm} wpm ${mode} run from ${day}">$ race</button></td></tr>`,
+    );
+  }
+  if (rows.length === 0) return `<p>no runs to race yet, finish a test first</p>`;
+  return `<table class="weakTable"><thead><tr><th>day</th><th>mode</th><th>wpm</th><th></th></tr></thead><tbody>${rows.join("")}</tbody></table>`;
+}
+
 function renderStats(): void {
   const all = history.map(fromSaved);
   const { keys, bigrams } = keyStats(all);
@@ -372,6 +392,8 @@ function renderStats(): void {
     ${renderHeatmap(rankWeakness(keys, (k) => /^[a-z]$/.test(k)))}
     <h2>weakest letter pairs</h2>
     ${renderWeakList(rankWeakness(bigrams, isDrillable).filter((w) => w.attempts >= 3).slice(0, 8))}
+    <h2>race a past run</h2>
+    ${renderRaceList()}
     ${renderExperiment(experiment)}
     <h2>settings</h2>
     <p><label for="nameInput">name</label> <input id="nameInput" maxlength="16" spellcheck="false" autocomplete="off" value="${settings.name}" /></p>
@@ -398,6 +420,11 @@ statsBtn.addEventListener("click", () => {
   if (!statsPanel.hidden) renderStats();
 });
 
+function closeStats(): void {
+  statsPanel.hidden = true;
+  statsBtn.setAttribute("aria-expanded", "false");
+}
+
 // one listener for every action button inside the results and stats panels
 function handleAction(e: Event): void {
   const btn = e.target instanceof HTMLElement ? e.target.closest<HTMLButtonElement>("[data-action]") : null;
@@ -406,6 +433,12 @@ function handleAction(e: Event): void {
   if (action === "race-last") {
     const last = history[history.length - 1];
     if (last) startRace(last);
+  }
+  if (action === "race") {
+    const saved = history[Number(btn.dataset.index)];
+    if (!saved) return;
+    closeStats();
+    startRace(saved);
   }
   if (action === "export") downloadExport(history, experiment);
   if (action === "import") importFile.click();
@@ -439,8 +472,7 @@ function handleAction(e: Event): void {
     activeStep = nextStep(experiment);
     if (activeStep === null) return;
     race = null;
-    statsPanel.hidden = true;
-    statsBtn.setAttribute("aria-expanded", "false");
+    closeStats();
     startNewTest();
   }
 }
