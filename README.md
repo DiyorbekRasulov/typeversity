@@ -20,6 +20,7 @@ frontend/src
 │   ├── weakness.ts    cost per keystroke = latency + error rate x 1000 ms, smoothed
 │   ├── drill.ts       builds drills round robin over target bigrams
 │   ├── history.ts     compact saved sessions, validated on load
+│   ├── ghost.ts       turns a saved run into a ghost you can race
 │   └── experiment.ts  matched groups, probes, difference in differences, bootstrap
 ├── ui/        thin rendering: caret, heatmap, graph, localStorage
 └── main.ts    wires dom events to the core
@@ -29,6 +30,7 @@ frontend/src
 - **Input comes from `beforeinput`, not from diffing the textarea.** The browser says what kind of input happened, so paste, drop and autocorrect are blocked and counted, held key auto repeat is ignored, Ctrl+Backspace deletes a word, and IME or dead key accents only count when the composition commits.
 - **Rendering is incremental.** The text is built once per test, then each keystroke only changes the classes of the characters that changed. The caret moves with `transform`, so it never forces a layout.
 - **Storage is local first.** History and the experiment live in `localStorage` with a JSON export. There's no backend because nothing needs one yet. The earlier Spring Boot and JWT work is kept on the `archive/backend` branch.
+- **Ghost races reuse the saved keystrokes.** Finish a test, hit `$ race this run`, and a second caret replays it with the original timing. The race covers only the words the ghost finished, so a run that hit the time limit still has a finish line. The ghost follows the clock instead of counting frames, so a slow frame can't slow it down.
 - **CI** runs lint, strict type check, tests and build on every push, and deploys to GitHub Pages only when main is green.
 
 ## Results
@@ -49,7 +51,7 @@ The engine handles a keystroke in a median of **1.7 µs** (p99 **8.9 µs**), mea
 
 ### Correctness
 
-**76 unit tests** cover the engine, stats, input mapping, drills, history, the experiment and rendering. That includes backspace and Ctrl+Backspace, paste, held keys, IME commits, decomposed accents, emoji, curly quotes, em dashes, non breaking spaces and Windows line endings.
+**94 unit tests** cover the engine, stats, input mapping, drills, history, ghost races, settings, the experiment and rendering. That includes backspace and Ctrl+Backspace, paste, held keys, IME commits, decomposed accents, emoji, curly quotes, em dashes, non breaking spaces and Windows line endings.
 
 ### Accessibility
 
