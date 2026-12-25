@@ -21,6 +21,7 @@ frontend/src
 │   ├── drill.ts       builds drills round robin over target bigrams
 │   ├── history.ts     compact saved sessions, validated on load
 │   ├── ghost.ts       turns a saved run into a ghost you can race
+│   ├── daily.ts       daily text from the date, streak from history
 │   └── experiment.ts  matched groups, probes, difference in differences, bootstrap
 ├── ui/        thin rendering: caret, heatmap, graph, localStorage
 └── main.ts    wires dom events to the core
@@ -31,6 +32,7 @@ frontend/src
 - **Rendering is incremental.** The text is built once per test, then each keystroke only changes the classes of the characters that changed. The caret moves with `transform`, so it never forces a layout.
 - **Storage is local first.** History and the experiment live in `localStorage` with a JSON export. There's no backend because nothing needs one yet. The earlier Spring Boot and JWT work is kept on the `archive/backend` branch.
 - **Ghost races reuse the saved keystrokes.** Finish a test, hit `$ race this run`, and a second caret replays it with the original timing. The race covers only the words the ghost finished, so a run that hit the time limit still has a finish line. The ghost follows the clock instead of counting frames, so a slow frame can't slow it down.
+- **The daily challenge has no server.** The date seeds the random word picker, so everyone gets the same 40 words on the same day. Tries, best run and streak are worked out from saved history, and `copy result` gives you a few lines to paste to a friend.
 - **Themes are only css variables.** There are five, picked at the bottom of the page: terminal, midnight, espresso, paper and sakura. All but terminal also drop the shell window, prompt and `$` signs. A new theme is one block in `style.css` and its name in `settings.ts`.
 - **CI** runs lint, strict type check, tests and build on every push, and deploys to GitHub Pages only when main is green.
 
@@ -52,7 +54,7 @@ The engine handles a keystroke in a median of **1.7 µs** (p99 **8.9 µs**), mea
 
 ### Correctness
 
-**107 unit tests** cover the engine, stats, input mapping, drills, history, ghost races, settings, the experiment and rendering. That includes backspace and Ctrl+Backspace, paste, held keys, IME commits, decomposed accents, emoji, curly quotes, em dashes, non breaking spaces and Windows line endings.
+**115 unit tests** cover the engine, stats, input mapping, drills, history, ghost races, the daily challenge, settings, the experiment and rendering. That includes backspace and Ctrl+Backspace, paste, held keys, IME commits, decomposed accents, emoji, curly quotes, em dashes, non breaking spaces and Windows line endings.
 
 ### Accessibility
 
