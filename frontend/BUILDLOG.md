@@ -113,3 +113,14 @@ got tired of the green on black so i added a theme picker at the bottom of the p
 every colour used to be written straight into the css, so i moved them all into variables. now a theme is one block of colours plus its name in the settings file. the dollar signs were typed into every button label, so i moved those into css too, that way a theme can turn them off.
 
 two things to get right. themes use different fonts, so switching in the middle of a test moves the letters, and both carets have to be placed again. and its easy to pick a nice colour thats too faint to read, so a test reads the css and checks every theme against the wcag contrast formula. that test also caught that some heatmap keys were too hard to read in the original theme, so black text now kicks in a bit later.
+
+### session 15, daily challenge
+added a daily mode. everyone gets the same 40 words on the same day, and after finishing you see your best run today, how many tries it took and your streak. copy result puts it in a few lines you can paste to a friend.
+
+normally this would need a server to hand out the text, but the date works as the seed for the random word picker, so every browser comes up with the same words by itself. the random generator is the same seeded one the experiment already used.
+
+the streak isnt stored anywhere, it gets worked out from the saved history each time so it cant get out of sync. a run only counts if its text matches the text for the day it was started. that means racing yesterdays daily today doesnt count as todays, and starting right before midnight still counts for the day you started.
+
+two limits i know about. history keeps the last 300 tests, so a really long streak would get cut off, and changing the word list would change every past daily text and reset streaks. a test pins the first words of one date so i cant do that by accident.
+
+no leaderboard yet, since that would need a server and a way to stop people faking scores.

@@ -2,6 +2,7 @@ import "./style.css";
 import type { Language } from "./data/codeSnippets";
 import { drillWords } from "./data/drillWords";
 import { getEnterInsertLength, getTabInsertLength } from "./core/autoIndent";
+import { dailyStatus, dailyText, describeStreak, shareText, shortDay } from "./core/daily";
 import { buildDrill } from "./core/drill";
 import { newExperiment, nextStep, PLAN, recordStep, textForStep, WORDS_PER_SESSION } from "./core/experiment";
 import { generateCodeSnippet, generateDefinition, generateWords } from "./core/generators";
@@ -29,7 +30,7 @@ import {
 import { createTimer, type Timer } from "./ui/timer";
 
 const TIME_OPTIONS = [15, 30, 60, 120] as const;
-const TYPE_MODES = ["words", "code", "definitions", "drill"] as const;
+const TYPE_MODES = ["words", "code", "definitions", "drill", "daily"] as const;
 const DRILL_TARGETS = 5;
 const MIN_KEYSTROKES_TO_SAVE = 10;
 const RACE_LIST_SIZE = 5;
@@ -200,6 +201,11 @@ function generateTarget(): { text: string; term: string } {
     return { text: textForStep(experiment, activeStep, drillWords, Math.random), term: `experiment ${n}/${PLAN.length}: ${activeStep}` };
   }
   if (selectedTypeMode === "drill") return generateDrill();
+  if (selectedTypeMode === "daily") {
+    const today = new Date();
+    const { streak } = dailyStatus(history, today);
+    return { text: dailyText(today), term: `daily challenge, ${shortDay(today)}${streak > 0 ? `, ${describeStreak(streak)}` : ""}` };
+  }
   if (selectedTypeMode === "code") return { text: generateCodeSnippet(selectedLanguage), term: "" };
   if (selectedTypeMode === "definitions") {
     const pair = generateDefinition();
@@ -247,8 +253,7 @@ function raceMode(saved: SavedSession): TypeMode | undefined {
   return TYPE_MODES.find((m) => m === saved.mode);
 }
 
-const dayOf = (saved: SavedSession): string =>
-  new Date(saved.at).toLocaleDateString("en-US", { month: "short", day: "numeric" }).toLowerCase();
+const dayOf = (saved: SavedSession): string => shortDay(new Date(saved.at));
 
 function startRace(saved: SavedSession): void {
   const mode = raceMode(saved);
@@ -292,8 +297,8 @@ function startNewTest(): void {
   hiddenInput.value = "";
   hiddenInput.disabled = false;
   resultsDisplay.innerHTML = "";
-  // drills, races and experiment sessions run until the text is done so every session is the same length
-  const timed = selectedTypeMode !== "drill" && activeStep === null && race === null;
+  // drills, dailies, races and experiment sessions run until the text is done so every session is the same length
+  const timed = selectedTypeMode !== "drill" && selectedTypeMode !== "daily" && activeStep === null && race === null;
   timerDisplay.textContent = timed ? String(selectedDuration) : "0";
   modeSelector.style.display = timed ? "flex" : "none";
 
@@ -367,6 +372,22 @@ function endTest(): void {
   if (!statsPanel.hidden) renderStats();
 }
 
+function renderDaily(): string {
+  const { best, tries, streak } = dailyStatus(history, new Date());
+  if (!best) return "";
+  return `<p>daily: best ${Math.round(best.wpm)} wpm today, ${tries === 1 ? "first try" : `${tries} tries`}, ${describeStreak(streak)}</p>`;
+}
+
+async function copyDaily(btn: HTMLButtonElement): Promise<void> {
+  const today = new Date();
+  try {
+    await navigator.clipboard.writeText(shareText(dailyStatus(history, today), today, location.origin + location.pathname));
+    btn.textContent = "copied";
+  } catch {
+    btn.textContent = "couldnt copy, the browser blocked it";
+  }
+}
+
 // stores the finished test, and moves the experiment along if this was one of its sessions
 // gives back the html for whatever you can do next
 function saveSession(now: number): string {
@@ -376,7 +397,12 @@ function saveSession(now: number): string {
   history = appendHistory(history, saved);
   saveHistory(history);
 
-  if (activeStep === null) return makeGhost(saved) ? `<button class="linkBtn" data-action="race-last">race this run</button>` : "";
+  if (activeStep === null) {
+    const raceBtn = makeGhost(saved) ? `<button class="linkBtn" data-action="race-last">race this run</button>` : "";
+    // racing an older daily isnt todays challenge, so theres nothing to share
+    if (mode !== "daily" || saved.target !== dailyText(new Date())) return raceBtn;
+    return `${renderDaily()}<div class="actions">${raceBtn}<button class="linkBtn" data-action="copy-daily">copy result</button></div>`;
+  }
   // only a finished text counts, a session abandoned halfway would skew the measurement
   if (session.finishedAt === null) return "";
   experiment = recordStep(experiment, saved, drillWords, Math.random);
@@ -452,6 +478,7 @@ function handleAction(e: Event): void {
   const btn = e.target instanceof HTMLElement ? e.target.closest<HTMLButtonElement>("[data-action]") : null;
   if (!btn) return;
   const action = btn.dataset.action;
+  if (action === "copy-daily") void copyDaily(btn);
   if (action === "race-last") {
     const last = history[history.length - 1];
     if (last) startRace(last);
