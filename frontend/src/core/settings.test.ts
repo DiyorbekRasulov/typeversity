@@ -28,8 +28,11 @@ describe("parseSettings", () => {
     expect(parseSettings("{oops")).toEqual(DEFAULT_SETTINGS);
   });
   it("keeps valid values and fixes bad ones", () => {
-    expect(parseSettings(JSON.stringify({ name: "Diyor", textSize: "l" }))).toEqual({ name: "diyor", textSize: "l" });
-    expect(parseSettings(JSON.stringify({ name: 5, textSize: "xl" }))).toEqual(DEFAULT_SETTINGS);
+    expect(parseSettings(JSON.stringify({ name: "Diyor", textSize: "l", theme: "paper" }))).toEqual({ name: "diyor", textSize: "l", theme: "paper" });
+    expect(parseSettings(JSON.stringify({ name: 5, textSize: "xl", theme: "neon" }))).toEqual(DEFAULT_SETTINGS);
+  });
+  it("keeps the old look for settings saved before themes existed", () => {
+    expect(parseSettings(JSON.stringify({ name: "diyor", textSize: "s" })).theme).toBe("terminal");
   });
 });
 

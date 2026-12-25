@@ -31,6 +31,7 @@ frontend/src
 - **Rendering is incremental.** The text is built once per test, then each keystroke only changes the classes of the characters that changed. The caret moves with `transform`, so it never forces a layout.
 - **Storage is local first.** History and the experiment live in `localStorage` with a JSON export. There's no backend because nothing needs one yet. The earlier Spring Boot and JWT work is kept on the `archive/backend` branch.
 - **Ghost races reuse the saved keystrokes.** Finish a test, hit `$ race this run`, and a second caret replays it with the original timing. The race covers only the words the ghost finished, so a run that hit the time limit still has a finish line. The ghost follows the clock instead of counting frames, so a slow frame can't slow it down.
+- **Themes are only css variables.** There are five, picked at the bottom of the page: terminal, midnight, espresso, paper and sakura. All but terminal also drop the shell window, prompt and `$` signs. A new theme is one block in `style.css` and its name in `settings.ts`.
 - **CI** runs lint, strict type check, tests and build on every push, and deploys to GitHub Pages only when main is green.
 
 ## Results
@@ -51,12 +52,12 @@ The engine handles a keystroke in a median of **1.7 µs** (p99 **8.9 µs**), mea
 
 ### Correctness
 
-**94 unit tests** cover the engine, stats, input mapping, drills, history, ghost races, settings, the experiment and rendering. That includes backspace and Ctrl+Backspace, paste, held keys, IME commits, decomposed accents, emoji, curly quotes, em dashes, non breaking spaces and Windows line endings.
+**107 unit tests** cover the engine, stats, input mapping, drills, history, ghost races, settings, the experiment and rendering. That includes backspace and Ctrl+Backspace, paste, held keys, IME commits, decomposed accents, emoji, curly quotes, em dashes, non breaking spaces and Windows line endings.
 
 ### Accessibility
 
 - Works with only a keyboard. Esc restarts, and Shift+Tab always leaves the text box, so it's never a keyboard trap.
-- All text meets WCAG AA contrast. The dimmest text is 4.95:1.
+- All text in every theme meets WCAG AA contrast (4.5:1), and a unit test fails if a theme breaks that.
 - Blink and slide animations turn off with `prefers-reduced-motion`.
 - The target text is exposed to screen readers.
 - The heatmap shows a number on every key, so color is never the only signal.

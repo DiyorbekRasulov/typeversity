@@ -1,7 +1,152 @@
+/* every colour on the page comes from one of these blocks, so a new theme is one block here plus its name in settings.ts */
+/* themes.test.ts reads them and fails if any text is too hard to read */
+body[data-theme="terminal"] {
+  color-scheme: dark;
+  --page: #0c0c0c;
+  --panel: #0c0c0c;
+  --bar: #1e1e1e;
+  --button: #1a1a1a;
+  --border: #333333;
+  --accent: #33ff33;
+  --typed: #33ff33;
+  --untyped: #808080;
+  --text: #d1d0c5;
+  --muted: #9a9a9a;
+  --error: #ff5555;
+  --second: #ffbd2e;
+  --glow: rgba(51, 255, 51, 0.08);
+  --ui-font: "Courier New", monospace;
+  --type-font: "Courier New", monospace;
+  --sigil: "$ ";
+  --bullet: "> ";
+}
+
+body[data-theme="midnight"] {
+  color-scheme: dark;
+  --page: #10131c;
+  --panel: #171b26;
+  --bar: #171b26;
+  --button: #1f2433;
+  --border: #2b3144;
+  --accent: #7aa2f7;
+  --typed: #dfe4f3;
+  --untyped: #7d86a3;
+  --text: #d5daea;
+  --muted: #9aa3bd;
+  --error: #ff7a8a;
+  --second: #e0af68;
+}
+
+body[data-theme="espresso"] {
+  color-scheme: dark;
+  --page: #1d1714;
+  --panel: #261e1a;
+  --bar: #261e1a;
+  --button: #33291f;
+  --border: #43362f;
+  --accent: #e6a56c;
+  --typed: #f3e7dc;
+  --untyped: #958475;
+  --text: #eaddd1;
+  --muted: #b09e90;
+  --error: #ff7b6b;
+  --second: #d9b45b;
+}
+
+body[data-theme="paper"] {
+  color-scheme: light;
+  --page: #f1efe9;
+  --panel: #fbfaf7;
+  --bar: #fbfaf7;
+  --button: #f0ede5;
+  --border: #d9d5ca;
+  --accent: #1f5fbf;
+  --typed: #1d1b17;
+  --untyped: #737067;
+  --text: #26241f;
+  --muted: #5f5b52;
+  --error: #c02626;
+  --second: #8a5200;
+}
+
+body[data-theme="sakura"] {
+  color-scheme: light;
+  --page: #fbeaf0;
+  --panel: #fff7fa;
+  --bar: #fff7fa;
+  --button: #fdeaf1;
+  --border: #efcdd9;
+  --accent: #b0245f;
+  --typed: #3d2430;
+  --untyped: #856673;
+  --text: #3d2430;
+  --muted: #75505f;
+  --error: #b3261e;
+  --second: #7a4fb0;
+}
+
+/* everything except terminal drops the shell look, no window bar, no prompt, no $ or > in front of things */
+body:not([data-theme="terminal"]) {
+  --glow: rgba(0, 0, 0, 0.12);
+  --ui-font: system-ui, sans-serif;
+  --type-font: ui-monospace, "Cascadia Code", Menlo, Consolas, monospace;
+  --sigil: "";
+  --bullet: "";
+}
+
+body:not([data-theme="terminal"]) #terminalBar,
+body:not([data-theme="terminal"]) #promptLine,
+body[data-theme="terminal"] #brand {
+  display: none;
+}
+
+#brand {
+  margin-bottom: 20px;
+  font-size: 20px;
+  font-weight: 700;
+}
+
+#brand .userName {
+  margin-left: 6px;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+
+#restartBtn::before,
+#statsBtn::before,
+.linkBtn::before {
+  content: var(--sigil);
+}
+
+#termDisplay:not(:empty)::before {
+  content: var(--bullet);
+}
+
+#themeLabel {
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#themeSelect {
+  background: var(--button);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  font: inherit;
+  padding: 3px 6px;
+}
+
+#themeSelect:focus-visible {
+  outline: 2px solid var(--second);
+  outline-offset: 2px;
+}
+
 body {
-  background: #0c0c0c;
-  color: #33ff33;
-  font-family: "Courier New", monospace;
+  background: var(--page);
+  color: var(--accent);
+  font-family: var(--ui-font);
   display: flex;
   align-items: flex-start; /* pinned to the top so the window doesnt jump when results or stats open */
   justify-content: center;
@@ -14,15 +159,15 @@ body {
 #terminalWindow {
   width: 100%;
   max-width: 800px;
-  background: #0c0c0c;
-  border: 1px solid #333;
+  background: var(--panel);
+  border: 1px solid var(--border);
   border-radius: 8px;
   overflow: hidden;
-  box-shadow: 0 0 40px rgba(51, 255, 51, 0.08);
+  box-shadow: 0 0 40px var(--glow);
 }
 
 #terminalBar {
-  background: #1e1e1e;
+  background: var(--bar);
   padding: 10px 14px;
   display: flex;
   align-items: center;
@@ -45,7 +190,7 @@ body {
 .dot.green { background: #27c93f; }
 
 #terminalTitle {
-  color: #888;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -55,13 +200,13 @@ body {
 }
 
 #promptLine {
-  color: #33ff33;
+  color: var(--accent);
   margin-bottom: 20px;
   font-size: 15px;
 }
 
 #promptCommand {
-  color: #d1d0c5;
+  color: var(--text);
 }
 
 #typeModeSelector,
@@ -77,34 +222,35 @@ body {
 }
 
 .modeBtn {
-  background: #1a1a1a;
-  color: #9a9a9a;
-  border: 1px solid #333;
+  background: var(--button);
+  color: var(--muted);
+  border: 1px solid var(--border);
   padding: 6px 14px;
   border-radius: 4px;
   cursor: pointer;
-  font-family: "Courier New", monospace;
+  font-family: inherit;
   font-size: 13px;
 }
 
 .modeBtn.active {
-  color: #33ff33;
-  border-color: #33ff33;
+  color: var(--accent);
+  border-color: var(--accent);
 }
 
 .modeBtn:hover {
-  color: #d1d0c5;
+  color: var(--text);
 }
 
 #timerDisplay {
   font-size: 18px;
-  color: #ffbd2e;
+  color: var(--second);
   margin-bottom: 20px;
 }
 
 #wordsWrapper {
   position: relative;
   font-size: var(--type-size, 22px);
+  font-family: var(--type-font);
   line-height: 1.7;
   letter-spacing: 1px;
   margin-bottom: 10px;
@@ -127,15 +273,15 @@ body {
 
 .char {
   white-space: pre;
-  color: #808080;
+  color: var(--untyped);
 }
 
 .char.correct {
-  color: #33ff33;
+  color: var(--typed);
 }
 
 .char.incorrect {
-  color: #ff5555;
+  color: var(--error);
   text-decoration: underline;
 }
 
@@ -150,7 +296,7 @@ body {
   top: 0;
   width: 0.45em;
   height: 1.1em;
-  background: #33ff33;
+  background: var(--accent);
   opacity: 0.8;
   animation: blink 1s steps(1) infinite;
   transition: transform 0.08s ease;
@@ -164,12 +310,12 @@ body {
   box-sizing: border-box;
   width: 0.45em;
   height: 1.1em;
-  border: 2px solid #ffbd2e;
+  border: 2px solid var(--second);
   transition: transform 0.08s ease;
 }
 
 #raceStatus {
-  color: #ffbd2e;
+  color: var(--second);
   font-size: 14px;
   margin-bottom: 10px;
 }
@@ -193,23 +339,23 @@ body {
 
 #resultsDisplay {
   margin-top: 20px;
-  color: #d1d0c5;
+  color: var(--text);
 }
 
 #resultsDisplay h2 {
-  color: #33ff33;
+  color: var(--accent);
   font-size: 16px;
   margin-bottom: 8px;
 }
 
 #resultsDisplay p {
   margin: 4px 0;
-  color: #d1d0c5;
+  color: var(--text);
 }
 
 #resultsDisplay p::before {
-  content: "> ";
-  color: #33ff33;
+  content: var(--bullet);
+  color: var(--accent);
 }
 
 #restartLine {
@@ -218,10 +364,10 @@ body {
 
 #restartBtn {
   background: none;
-  color: #33ff33;
+  color: var(--accent);
   border: none;
   cursor: pointer;
-  font-family: "Courier New", monospace;
+  font-family: inherit;
   font-size: 14px;
   padding: 0;
 }
@@ -241,13 +387,13 @@ body {
 }
 
 #termDisplay {
-  color: #ffbd2e;
+  color: var(--second);
   font-size: 16px;
   margin-bottom: 10px;
   min-height: 20px;
 }
 .char.newline {
-  color: #666;
+  color: var(--untyped);
 }
 
 /* no blinking or sliding for people who turned motion off */
@@ -270,10 +416,10 @@ body {
 #statsBtn,
 .linkBtn {
   background: none;
-  color: #33ff33;
+  color: var(--accent);
   border: none;
   cursor: pointer;
-  font-family: "Courier New", monospace;
+  font-family: inherit;
   font-size: 14px;
   padding: 0;
 }
@@ -285,12 +431,12 @@ body {
 
 #statsPanel {
   margin-top: 20px;
-  color: #d1d0c5;
+  color: var(--text);
   font-size: 14px;
 }
 
 #statsPanel h2 {
-  color: #33ff33;
+  color: var(--accent);
   font-size: 16px;
   margin: 18px 0 8px;
 }
@@ -323,14 +469,14 @@ body {
 .hkey {
   width: 44px;
   height: 44px;
-  border: 1px solid #333;
+  border: 1px solid var(--border);
   border-radius: 4px;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: rgba(255, 189, 46, calc(0.08 + var(--heat) * 0.72));
-  color: #fff;
+  background: color-mix(in srgb, #ffbd2e calc(8% + var(--heat) * 72%), light-dark(#ffffff, #0c0c0c));
+  color: light-dark(#000000, #ffffff);
   font-size: 12px;
 }
 
@@ -339,8 +485,8 @@ body {
 }
 
 .hkey.empty {
-  background: #1a1a1a;
-  color: #888;
+  background: var(--button);
+  color: var(--muted);
 }
 
 .weakTable {
@@ -355,7 +501,7 @@ body {
 }
 
 .weakTable th {
-  color: #888;
+  color: var(--muted);
   font-weight: normal;
 }
 
@@ -366,7 +512,7 @@ body {
 
 /* a clear focus ring for keyboard users, mouse clicks dont show it */
 button:focus-visible {
-  outline: 2px solid #ffbd2e;
+  outline: 2px solid var(--second);
   outline-offset: 2px;
 }
 
@@ -382,7 +528,7 @@ button:focus-visible {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #d1d0c5;
+  color: var(--text);
   font-size: 16px;
 }
 
@@ -391,7 +537,7 @@ button:focus-visible {
 }
 
 #keyHint {
-  color: #9a9a9a;
+  color: var(--muted);
   font-size: 12px;
   margin-top: 14px;
 }
@@ -412,17 +558,17 @@ body[data-size="m"] { --type-size: 22px; }
 body[data-size="l"] { --type-size: 28px; }
 
 #nameInput {
-  background: #1a1a1a;
-  color: #33ff33;
-  border: 1px solid #333;
+  background: var(--button);
+  color: var(--accent);
+  border: 1px solid var(--border);
   border-radius: 4px;
-  font-family: "Courier New", monospace;
+  font-family: inherit;
   font-size: 14px;
   padding: 4px 8px;
   width: 16ch;
 }
 
 #nameInput:focus-visible {
-  outline: 2px solid #ffbd2e;
+  outline: 2px solid var(--second);
   outline-offset: 2px;
 }

@@ -16,7 +16,7 @@ import { renderExperiment } from "./ui/experimentView";
 import { renderHeatmap, renderWeakList } from "./ui/heatmap";
 import { renderWpmGraph } from "./ui/renderGraph";
 import { renderCode, renderWords } from "./ui/renderTarget";
-import { cleanName, mergeImport, TEXT_SIZES } from "./core/settings";
+import { cleanName, mergeImport, TEXT_SIZES, THEMES } from "./core/settings";
 import {
   downloadExport,
   loadExperiment,
@@ -75,6 +75,7 @@ $("#app").innerHTML = `
       <div id="terminalTitle"><span class="userName"></span>@typeversity: ~</div>
     </div>
     <div id="terminalBody">
+      <div id="brand">typeversity <span class="userName"></span></div>
       <div id="promptLine"><span class="userName"></span>@typeversity:~$ <span id="promptCommand">run typing_test</span></div>
       <div id="typeModeSelector" role="group" aria-label="mode"></div>
       <div id="languageSelector" role="group" aria-label="language"></div>
@@ -91,8 +92,9 @@ $("#app").innerHTML = `
       <textarea id="hiddenInput" aria-label="type the text shown" aria-describedby="targetText" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></textarea>
       <div id="resultsDisplay" aria-live="polite"></div>
       <div id="restartLine">
-        <button id="restartBtn">$ retry</button>
-        <button id="statsBtn" aria-expanded="false" aria-controls="statsPanel">$ stats</button>
+        <button id="restartBtn">retry</button>
+        <button id="statsBtn" aria-expanded="false" aria-controls="statsPanel">stats</button>
+        <label id="themeLabel">theme <select id="themeSelect"></select></label>
       </div>
       <div id="statsPanel" hidden></div>
       <input id="importFile" type="file" accept="application/json,.json" hidden />
@@ -117,14 +119,30 @@ const restartBtn = $("#restartBtn");
 const statsBtn = $("#statsBtn");
 const statsPanel = $("#statsPanel");
 const targetText = $("#targetText");
+const themeSelect = $<HTMLSelectElement>("#themeSelect");
 const importFile = $<HTMLInputElement>("#importFile");
 
-// puts the saved name in the prompt and the saved text size on the page
+// puts the saved name, text size and theme on the page
 function applySettings(): void {
   document.querySelectorAll(".userName").forEach((el) => (el.textContent = settings.name));
   document.body.dataset.size = settings.textSize;
+  document.body.dataset.theme = settings.theme;
+  // phones colour the browser bar with this
+  const page = getComputedStyle(document.body).backgroundColor;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", page);
 }
 applySettings();
+
+themeSelect.innerHTML = THEMES.map((t) => `<option>${t}</option>`).join("");
+themeSelect.value = settings.theme;
+themeSelect.addEventListener("change", () => {
+  settings = { ...settings, theme: THEMES.find((t) => t === themeSelect.value) ?? settings.theme };
+  saveSettings(settings);
+  applySettings();
+  // themes use different fonts, so the letters move and the carets have to follow
+  updateCaretPosition(caret, charEls, session.typed.length);
+  if (race) updateCaretPosition(ghostCaret, charEls, ghostPos);
+});
 
 // builds a row of buttons and calls onPick with the chosen value
 function buildButtons<T extends string | number>(container: HTMLElement, options: readonly T[], onPick: (value: T) => void): void {
@@ -150,9 +168,13 @@ buildButtons(modeSelector, TIME_OPTIONS, (t) => (selectedDuration = t));
 
 restartBtn.addEventListener("click", startNewTest);
 
-// clicking anywhere that isnt a button puts focus back on the typing input
+// things that need their own clicks and keys, so focus shouldnt be pulled away from them
+const isControl = (el: EventTarget | null): boolean =>
+  el instanceof HTMLButtonElement || el instanceof HTMLInputElement || el instanceof HTMLSelectElement || el instanceof HTMLLabelElement;
+
+// clicking anywhere that isnt a control puts focus back on the typing input
 document.addEventListener("click", (e) => {
-  if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+  if (isControl(e.target)) return;
   if (!hiddenInput.disabled) hiddenInput.focus();
 });
 
@@ -289,7 +311,7 @@ function startNewTest(): void {
   raceStatus.textContent = "the ghost starts when you do";
   if (race) updateCaretPosition(ghostCaret, charEls, 0);
 
-  termDisplay.textContent = term ? `> ${term}` : "";
+  termDisplay.textContent = term;
 
   timer = createTimer(
     timed ? selectedDuration : null,
@@ -354,14 +376,14 @@ function saveSession(now: number): string {
   history = appendHistory(history, saved);
   saveHistory(history);
 
-  if (activeStep === null) return makeGhost(saved) ? `<button class="linkBtn" data-action="race-last">$ race this run</button>` : "";
+  if (activeStep === null) return makeGhost(saved) ? `<button class="linkBtn" data-action="race-last">race this run</button>` : "";
   // only a finished text counts, a session abandoned halfway would skew the measurement
   if (session.finishedAt === null) return "";
   experiment = recordStep(experiment, saved, drillWords, Math.random);
   saveExperiment(experiment);
   activeStep = nextStep(experiment);
   if (activeStep === null) return `<p>experiment done, open stats to see the result</p>`;
-  return `<p>experiment ${experiment.sessions.length}/${PLAN.length} done</p><button class="linkBtn" data-action="experiment-next">$ next: ${activeStep}</button>`;
+  return `<p>experiment ${experiment.sessions.length}/${PLAN.length} done</p><button class="linkBtn" data-action="experiment-next">next: ${activeStep}</button>`;
 }
 
 let settingsNote = "";
@@ -376,7 +398,7 @@ function renderRaceList(): string {
     const wpm = Math.round(saved.wpm);
     const day = dayOf(saved);
     rows.push(
-      `<tr><td>${day}</td><td>${mode}</td><td>${wpm}</td><td><button class="linkBtn" data-action="race" data-index="${i}" aria-label="race your ${wpm} wpm ${mode} run from ${day}">$ race</button></td></tr>`,
+      `<tr><td>${day}</td><td>${mode}</td><td>${wpm}</td><td><button class="linkBtn" data-action="race" data-index="${i}" aria-label="race your ${wpm} wpm ${mode} run from ${day}">race</button></td></tr>`,
     );
   }
   if (rows.length === 0) return `<p>no runs to race yet, finish a test first</p>`;
@@ -399,9 +421,9 @@ function renderStats(): void {
     <p><label for="nameInput">name</label> <input id="nameInput" maxlength="16" spellcheck="false" autocomplete="off" value="${settings.name}" /></p>
     <p>text size ${TEXT_SIZES.map((sz) => `<button class="modeBtn${sz === settings.textSize ? " active" : ""}" data-action="size" data-size="${sz}" aria-pressed="${sz === settings.textSize}">${sz}</button>`).join(" ")}</p>
     <div class="actions">
-      <button class="linkBtn" data-action="export">$ export data</button>
-      <button class="linkBtn" data-action="import">$ import data</button>
-      <button class="linkBtn" data-action="reset-data">$ reset data</button>
+      <button class="linkBtn" data-action="export">export data</button>
+      <button class="linkBtn" data-action="import">import data</button>
+      <button class="linkBtn" data-action="reset-data">reset data</button>
     </div>
     <p id="settingsNote" aria-live="polite">${settingsNote}</p>
   `;
@@ -553,7 +575,7 @@ hiddenInput.addEventListener("blur", () => {
 // typing a letter anywhere outside a button jumps back into the test
 document.addEventListener("keydown", (e) => {
   if (e.target === hiddenInput || hiddenInput.disabled) return;
-  if (e.target instanceof HTMLButtonElement || e.target instanceof HTMLInputElement) return;
+  if (isControl(e.target)) return;
   if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) hiddenInput.focus();
 });
 
