@@ -24,13 +24,13 @@ export function renderExperiment(exp: Experiment): string {
   const result = analyze(exp, seededRng(1));
   const action =
     step === null
-      ? `<button class="linkBtn" data-action="experiment-reset">$ start over</button>`
-      : `<button class="linkBtn" data-action="experiment-next">$ ${done === 0 ? "start" : "continue"} experiment (${done + 1}/${PLAN.length}: ${step})</button>`;
+      ? `<button class="linkBtn" data-action="experiment-reset">start over</button>`
+      : `<button class="linkBtn" data-action="experiment-next">${done === 0 ? "start" : "continue"} experiment (${done + 1}/${PLAN.length}: ${step})</button>`;
   return `
     <h2>experiment</h2>
     <p>${done}/${PLAN.length} sessions done. 30 word drills and 60 word probes, around 20 minutes total.</p>
     ${groups}
     ${result ? renderAnalysis(result) : ""}
-    <div class="actions">${action}${done > 0 && step !== null ? `<button class="linkBtn" data-action="experiment-reset">$ reset</button>` : ""}</div>
+    <div class="actions">${action}${done > 0 && step !== null ? `<button class="linkBtn" data-action="experiment-reset">reset</button>` : ""}</div>
   `;
 }

@@ -15,7 +15,7 @@ export function renderHeatmap(keys: readonly Weakness[]): string {
     if (!w) return `<div class="hkey empty" aria-label="${ch}: no data yet"><b>${ch}</b><span>-</span></div>`;
     const heat = hi > lo ? (w.cost - lo) / (hi - lo) : 0;
     const label = `${ch}: ${Math.round(w.cost)} ms per keystroke, ${Math.round(w.errorRate * 100)}% errors`;
-    return `<div class="hkey${heat > 0.5 ? " hot" : ""}" style="--heat:${heat.toFixed(2)}" title="${label}" aria-label="${label}"><b>${ch}</b><span>${Math.round(w.cost)}</span></div>`;
+    return `<div class="hkey${heat > 0.66 ? " hot" : ""}" style="--heat:${heat.toFixed(2)}" title="${label}" aria-label="${label}"><b>${ch}</b><span>${Math.round(w.cost)}</span></div>`;
   };
 
   return `<div class="heatmap" role="list" aria-label="per key cost">${ROWS.map(

@@ -4,12 +4,16 @@ import { HISTORY_LIMIT, parseHistory, type SavedSession } from "./history";
 export type TextSize = "s" | "m" | "l";
 export const TEXT_SIZES: readonly TextSize[] = ["s", "m", "l"];
 
+export type Theme = "terminal" | "midnight" | "espresso" | "paper" | "sakura";
+export const THEMES: readonly Theme[] = ["terminal", "midnight", "espresso", "paper", "sakura"];
+
 export interface Settings {
   name: string;
   textSize: TextSize;
+  theme: Theme;
 }
 
-export const DEFAULT_SETTINGS: Settings = { name: "guest", textSize: "m" };
+export const DEFAULT_SETTINGS: Settings = { name: "guest", textSize: "m", theme: "terminal" };
 
 // the name shows up in a fake shell prompt, so it gets the same rules as a unix username
 export function cleanName(input: string): string {
@@ -24,6 +28,7 @@ export function parseSettings(raw: string | null): Settings {
     return {
       name: typeof o.name === "string" ? cleanName(o.name) : DEFAULT_SETTINGS.name,
       textSize: TEXT_SIZES.find((s) => s === o.textSize) ?? DEFAULT_SETTINGS.textSize,
+      theme: THEMES.find((t) => t === o.theme) ?? DEFAULT_SETTINGS.theme,
     };
   } catch {
     return DEFAULT_SETTINGS;

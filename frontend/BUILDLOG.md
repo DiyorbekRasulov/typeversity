@@ -106,3 +106,10 @@ the tricky part was the finish line. most timed runs stop halfway through the te
 experiment runs cant be raced, because retyping those texts would train the letter pairs the experiment is supposed to leave alone.
 
 this is also the first feature i did through a branch and a pull request instead of pushing straight to main.
+
+### session 14, themes
+got tired of the green on black so i added a theme picker at the bottom of the page. terminal is still the default, and there are two dark ones, midnight and espresso, and two light ones, paper and sakura. those four also drop the terminal window, the prompt and the dollar signs, so they feel like a normal app and not just the same thing in another colour. the choice is saved with the other settings.
+
+every colour used to be written straight into the css, so i moved them all into variables. now a theme is one block of colours plus its name in the settings file. the dollar signs were typed into every button label, so i moved those into css too, that way a theme can turn them off.
+
+two things to get right. themes use different fonts, so switching in the middle of a test moves the letters, and both carets have to be placed again. and its easy to pick a nice colour thats too faint to read, so a test reads the css and checks every theme against the wcag contrast formula. that test also caught that some heatmap keys were too hard to read in the original theme, so black text now kicks in a bit later.
