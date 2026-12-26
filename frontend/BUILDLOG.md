@@ -124,3 +124,12 @@ the streak isnt stored anywhere, it gets worked out from the saved history each 
 two limits i know about. history keeps the last 300 tests, so a really long streak would get cut off, and changing the word list would change every past daily text and reset streaks. a test pins the first words of one date so i cant do that by accident.
 
 no leaderboard yet, since that would need a server and a way to stop people faking scores.
+
+### session 16, lifetime progress
+wanted to see how much i actually type, like the profile page on monkeytype. the stats panel now shows how many tests i did today, this week, this month, this year and in total, with average speed, best speed, accuracy and time spent typing for each.
+
+history couldnt do this because it saves every keystroke, so it only keeps the last 300 tests or the browser storage would fill up. so every test now also saves one short row that never gets deleted, just when it happened, the mode, speed, accuracy and how long it took. thousands of those fit. tests already in history get counted too, so i didnt start from zero.
+
+export and import carry the rows, and importing matches tests by the exact time they finished, so moving between two computers doesnt count anything twice.
+
+this is also the groundwork for accounts. each row is what a row in the database would look like, so when accounts exist these can be uploaded as they are.

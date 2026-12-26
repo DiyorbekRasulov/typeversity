@@ -9,12 +9,14 @@ import { generateCodeSnippet, generateDefinition, generateWords } from "./core/g
 import { describeLead, describeResult, ghostTyped, makeGhost, type Ghost } from "./core/ghost";
 import { appendHistory, fromSaved, toSaved, type SavedSession, type SessionTag } from "./core/history";
 import { mapBeforeInput, mapCompositionEnd } from "./core/inputMap";
+import { progress, toResult } from "./core/results";
 import { applyInput, charStatus, createSession, type InputEvent, type Session } from "./core/session";
 import { keyStats, sessionStats, wpmSample, type WpmSample } from "./core/stats";
 import { isDrillable, rankWeakness } from "./core/weakness";
 import { updateCaretPosition } from "./ui/caret";
 import { renderExperiment } from "./ui/experimentView";
 import { renderHeatmap, renderWeakList } from "./ui/heatmap";
+import { renderProgress } from "./ui/progressTable";
 import { renderWpmGraph } from "./ui/renderGraph";
 import { renderCode, renderWords } from "./ui/renderTarget";
 import { cleanName, mergeImport, TEXT_SIZES, THEMES } from "./core/settings";
@@ -22,9 +24,11 @@ import {
   downloadExport,
   loadExperiment,
   loadHistory,
+  loadResults,
   loadSettings,
   saveExperiment,
   saveHistory,
+  saveResults,
   saveSettings,
 } from "./ui/storage";
 import { createTimer, type Timer } from "./ui/timer";
@@ -51,6 +55,7 @@ let charEls: HTMLElement[] = [];
 let lastKeyRepeat = false;
 let testEnded = false;
 let history = loadHistory();
+let results = loadResults(history);
 let experiment = loadExperiment();
 let settings = loadSettings();
 let activeStep: SessionTag | null = null; // set while an experiment session is running
@@ -396,6 +401,8 @@ function saveSession(now: number): string {
   const saved = toSaved(session, mode, Date.now(), now, activeStep ?? undefined);
   history = appendHistory(history, saved);
   saveHistory(history);
+  results = [...results, toResult(saved)];
+  saveResults(results);
 
   if (activeStep === null) {
     const raceBtn = makeGhost(saved) ? `<button class="linkBtn" data-action="race-last">race this run</button>` : "";
@@ -434,9 +441,13 @@ function renderRaceList(): string {
 function renderStats(): void {
   const all = history.map(fromSaved);
   const { keys, bigrams } = keyStats(all);
+  const first = results[0];
+  const since = first ? new Date(first.at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }).toLowerCase() : "";
   statsPanel.innerHTML = `
-    <h2>stats</h2>
-    <p>${history.length} tests saved in this browser</p>
+    <h2>progress</h2>
+    ${since ? `<p>typing since ${since}</p>` : ""}
+    ${renderProgress(progress(results, new Date()))}
+    <h2>key speed</h2>
     ${renderHeatmap(rankWeakness(keys, (k) => /^[a-z]$/.test(k)))}
     <h2>weakest letter pairs</h2>
     ${renderWeakList(rankWeakness(bigrams, isDrillable).filter((w) => w.attempts >= 3).slice(0, 8))}
@@ -489,7 +500,7 @@ function handleAction(e: Event): void {
     closeStats();
     startRace(saved);
   }
-  if (action === "export") downloadExport(history, experiment);
+  if (action === "export") downloadExport(history, results, experiment);
   if (action === "import") importFile.click();
   if (action === "size") {
     const size = TEXT_SIZES.find((sz) => sz === btn.dataset.size);
@@ -501,6 +512,8 @@ function handleAction(e: Event): void {
   }
   if (action === "reset-data" && window.confirm("delete all saved tests and the experiment from this browser?")) {
     history = [];
+    results = [];
+    saveResults(results);
     experiment = newExperiment();
     saveHistory(history);
     saveExperiment(experiment);
@@ -532,9 +545,11 @@ importFile.addEventListener("change", () => {
   importFile.value = "";
   if (!file) return;
   void file.text().then((raw) => {
-    const result = mergeImport(raw, history, experiment);
+    const result = mergeImport(raw, history, results, experiment);
     if (result) {
       history = result.history;
+      results = result.results;
+      saveResults(results);
       experiment = result.experiment;
       saveHistory(history);
       saveExperiment(experiment);
