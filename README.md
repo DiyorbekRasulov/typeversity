@@ -31,12 +31,13 @@ frontend/src
 - **The engine is a pure reducer.** Every input (key, IME commit, paste, backspace, auto indent) is an event, and the engine returns a new session. That makes every edge case a one-line unit test, and lets saved sessions be replayed.
 - **Input comes from `beforeinput`, not from diffing the textarea.** The browser says what kind of input happened, so paste, drop and autocorrect are blocked and counted, held key auto repeat is ignored, Ctrl+Backspace deletes a word, and IME or dead key accents only count when the composition commits.
 - **Rendering is incremental.** The text is built once per test, then each keystroke only changes the classes of the characters that changed. The caret moves with `transform`, so it never forces a layout.
-- **Storage is local first.** History and the experiment live in `localStorage` with a JSON export. There's no backend because nothing needs one yet. The earlier Spring Boot and JWT work is kept on the `archive/backend` branch.
+- **Storage is local first.** History and the experiment live in `localStorage` with a JSON export. Typing never needs an account or a server.
 - **Ghost races reuse the saved keystrokes.** Finish a test, hit `$ race this run`, and a second caret replays it with the original timing. The race covers only the words the ghost finished, so a run that hit the time limit still has a finish line. The ghost follows the clock instead of counting frames, so a slow frame can't slow it down.
 - **Lifetime totals are separate from history.** History holds every keystroke, so it stops at the last 300 tests. Each test also saves one short row (time, mode, speed, accuracy, duration) that's never dropped, and the today, week, month, year and lifetime numbers are added up from those.
 - **The daily challenge has no server.** The date seeds the random word picker, so everyone gets the same 40 words on the same day. Tries, best run and streak are worked out from saved history, and `copy result` gives you a few lines to paste to a friend.
 - **Themes are only css variables.** There are five, picked at the bottom of the page: terminal, midnight, espresso, paper and sakura. All but terminal also drop the shell window, prompt and `$` signs. A new theme is one block in `style.css` and its name in `settings.ts`.
-- **CI** runs lint, strict type check, tests and build on every push, and deploys to GitHub Pages only when main is green.
+- **Accounts are a separate Spring Boot API in `backend/`.** Sign up, log in, and save test results to Postgres (a local H2 file in development). Passwords are hashed with bcrypt, logins are signed tokens that last 30 days, and saving the same test twice only counts it once. The page doesn't use it yet.
+- **CI** runs lint, strict type check, tests and build on every push, runs the backend tests against a real Postgres, and deploys to GitHub Pages only when main is green.
 
 ## Results
 
@@ -74,4 +75,11 @@ npm install
 npm run dev
 ```
 
-Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run bench`.
+The backend is optional and needs Java 21. It runs on `localhost:8080`:
+
+```
+cd backend
+./mvnw spring-boot:run
+```
+
+Checks: `npm run lint`, `npm run typecheck`, `npm test`, `npm run bench`, and `./mvnw test` for the backend.
