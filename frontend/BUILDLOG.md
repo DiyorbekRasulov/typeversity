@@ -133,3 +133,16 @@ history couldnt do this because it saves every keystroke, so it only keeps the l
 export and import carry the rows, and importing matches tests by the exact time they finished, so moving between two computers doesnt count anything twice.
 
 this is also the groundwork for accounts. each row is what a row in the database would look like, so when accounts exist these can be uploaded as they are.
+
+### session 17, accounts and a database
+brought the spring boot backend back from the archive branch. i shelved it because nothing needed it, but now something does, i want my totals on every computer and a badge for each year ive had an account, and the signup date has to come from a server or anyone could fake it.
+
+you can register, log in, see your account, delete it, and save and read your test results. typing still works without any of this, the backend being off or asleep should never stop anyone from typing.
+
+logging in gives you a signed token instead of a session, so the server doesnt have to remember who is logged in. i planned to use a separate jwt library for this but spring security already reads and checks tokens, so theres a lot less security code i could get wrong.
+
+the tables are made by flyway from a sql file now instead of hibernate guessing them from the java classes, so every change to the database is written down and runs the same everywhere. on my machine its an h2 file, on a real server its postgres, and ci runs the tests on postgres.
+
+saving is safe to repeat. the database only allows one row per account per finish time, so if the page isnt sure an upload arrived it can just send it again. there is no user id in any url, the server only looks at who the token belongs to, so theres nothing to change to see someone elses data.
+
+still missing: the login form on the page, hosting, and a limit on how many times you can guess a password.
