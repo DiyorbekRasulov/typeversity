@@ -146,3 +146,14 @@ the tables are made by flyway from a sql file now instead of hibernate guessing 
 saving is safe to repeat. the database only allows one row per account per finish time, so if the page isnt sure an upload arrived it can just send it again. there is no user id in any url, the server only looks at who the token belongs to, so theres nothing to change to see someone elses data.
 
 still missing: the login form on the page, hosting, and a limit on how many times you can guess a password.
+
+### session 18, logging in and yearly badges
+the page can use the accounts now. theres a log in button next to stats, and once youre in it turns into a profile with your badge, the day you joined and when the next badge comes. every full year gets its own coin with its own colour, like the yearly coins in counter strike, and you keep all the old ones. after ten years the last design keeps counting up.
+
+syncing downloads what the account has once, then only sends the tests it doesnt have, in batches. it runs after each test in the background. if the server is asleep or down it says so and the test is still saved in the browser, and the next sync sends whatever is missing.
+
+the case i nearly missed was two people using the same computer. the browser keeps tests after you log out, so the next person to log in would have gotten all of them added to their account. now the browser remembers whose tests it has, and asks before removing them when someone else logs in.
+
+only the short result rows go to the account, not every keystroke, so racing old runs and the heatmap still only know about the browser youre on.
+
+the live site hides the log in button until the backend is hosted somewhere.
