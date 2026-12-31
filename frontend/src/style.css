@@ -115,6 +115,7 @@ body[data-theme="terminal"] #brand {
 
 #restartBtn::before,
 #statsBtn::before,
+#accountBtn::before,
 .linkBtn::before {
   content: var(--sigil);
 }
@@ -414,6 +415,7 @@ body {
 }
 
 #statsBtn,
+#accountBtn,
 .linkBtn {
   background: none;
   color: var(--accent);
@@ -425,22 +427,26 @@ body {
 }
 
 #statsBtn:hover,
+#accountBtn:hover,
 .linkBtn:hover {
   text-decoration: underline;
 }
 
+#accountPanel,
 #statsPanel {
   margin-top: 20px;
   color: var(--text);
   font-size: 14px;
 }
 
+#accountPanel h2,
 #statsPanel h2 {
   color: var(--accent);
   font-size: 16px;
   margin: 18px 0 8px;
 }
 
+#accountPanel p,
 #statsPanel p,
 #resultsDisplay .linkBtn {
   margin: 4px 0;
@@ -557,7 +563,8 @@ body[data-size="s"] { --type-size: 18px; }
 body[data-size="m"] { --type-size: 22px; }
 body[data-size="l"] { --type-size: 28px; }
 
-#nameInput {
+#nameInput,
+#loginForm input {
   background: var(--button);
   color: var(--accent);
   border: 1px solid var(--border);
@@ -568,7 +575,41 @@ body[data-size="l"] { --type-size: 28px; }
   width: 16ch;
 }
 
-#nameInput:focus-visible {
+#nameInput:focus-visible,
+#loginForm input:focus-visible {
   outline: 2px solid var(--second);
   outline-offset: 2px;
+}
+
+#loginForm label {
+  display: block;
+  margin: 10px 0;
+}
+
+#loginForm input {
+  margin-left: 8px;
+}
+
+#accountNote {
+  color: var(--second);
+  min-height: 1.4em;
+}
+
+#profile {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+#badgeRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+/* the next badge is shown as a hint of whats coming */
+.badge.locked {
+  filter: grayscale(1);
+  opacity: 0.4;
 }

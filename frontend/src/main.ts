@@ -13,6 +13,8 @@ import { progress, toResult } from "./core/results";
 import { applyInput, charStatus, createSession, type InputEvent, type Session } from "./core/session";
 import { keyStats, sessionStats, wpmSample, type WpmSample } from "./core/stats";
 import { isDrillable, rankWeakness } from "./core/weakness";
+import { accountsEnabled } from "./api";
+import { setUpAccount } from "./ui/account";
 import { updateCaretPosition } from "./ui/caret";
 import { renderExperiment } from "./ui/experimentView";
 import { renderHeatmap, renderWeakList } from "./ui/heatmap";
@@ -100,11 +102,13 @@ $("#app").innerHTML = `
       <div id="restartLine">
         <button id="restartBtn">retry</button>
         <button id="statsBtn" aria-expanded="false" aria-controls="statsPanel">stats</button>
+        <button id="accountBtn" aria-expanded="false" aria-controls="accountPanel" hidden>log in</button>
         <label id="themeLabel">theme <select id="themeSelect"></select></label>
       </div>
+      <div id="accountPanel" hidden></div>
       <div id="statsPanel" hidden></div>
       <input id="importFile" type="file" accept="application/json,.json" hidden />
-      <div id="keyHint">esc restart · shift+tab leave the text box · everything is saved in this browser only</div>
+      <div id="keyHint">esc restart · shift+tab leave the text box · <span id="savedWhere"></span></div>
     </div>
   </div>
 `;
@@ -124,13 +128,34 @@ const resultsDisplay = $("#resultsDisplay");
 const restartBtn = $("#restartBtn");
 const statsBtn = $("#statsBtn");
 const statsPanel = $("#statsPanel");
+const accountBtn = $("#accountBtn");
+const accountPanel = $("#accountPanel");
+const savedWhere = $("#savedWhere");
 const targetText = $("#targetText");
 const themeSelect = $<HTMLSelectElement>("#themeSelect");
 const importFile = $<HTMLInputElement>("#importFile");
 
+const account = setUpAccount({
+  panel: accountPanel,
+  getResults: () => results,
+  setResults: (merged) => {
+    results = merged;
+    saveResults(results);
+    if (!statsPanel.hidden) renderStats();
+  },
+  clearSaved,
+  onChange: () => {
+    applySettings();
+    if (!statsPanel.hidden) renderStats();
+  },
+});
+
 // puts the saved name, text size and theme on the page
 function applySettings(): void {
-  document.querySelectorAll(".userName").forEach((el) => (el.textContent = settings.name));
+  const user = account.current();
+  document.querySelectorAll(".userName").forEach((el) => (el.textContent = user?.username ?? settings.name));
+  accountBtn.textContent = user ? "profile" : "log in";
+  savedWhere.textContent = user ? "saved in this browser and your account" : "everything is saved in this browser only";
   document.body.dataset.size = settings.textSize;
   document.body.dataset.theme = settings.theme;
   // phones colour the browser bar with this
@@ -138,6 +163,7 @@ function applySettings(): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", page);
 }
 applySettings();
+accountBtn.hidden = !accountsEnabled;
 
 themeSelect.innerHTML = THEMES.map((t) => `<option>${t}</option>`).join("");
 themeSelect.value = settings.theme;
@@ -403,6 +429,7 @@ function saveSession(now: number): string {
   saveHistory(history);
   results = [...results, toResult(saved)];
   saveResults(results);
+  account.sync();
 
   if (activeStep === null) {
     const raceBtn = makeGhost(saved) ? `<button class="linkBtn" data-action="race-last">race this run</button>` : "";
@@ -455,7 +482,7 @@ function renderStats(): void {
     ${renderRaceList()}
     ${renderExperiment(experiment)}
     <h2>settings</h2>
-    <p><label for="nameInput">name</label> <input id="nameInput" maxlength="16" spellcheck="false" autocomplete="off" value="${settings.name}" /></p>
+    ${account.current() ? "" : `<p><label for="nameInput">name</label> <input id="nameInput" maxlength="16" spellcheck="false" autocomplete="off" value="${settings.name}" /></p>`}
     <p>text size ${TEXT_SIZES.map((sz) => `<button class="modeBtn${sz === settings.textSize ? " active" : ""}" data-action="size" data-size="${sz}" aria-pressed="${sz === settings.textSize}">${sz}</button>`).join(" ")}</p>
     <div class="actions">
       <button class="linkBtn" data-action="export">export data</button>
@@ -479,9 +506,29 @@ statsBtn.addEventListener("click", () => {
   if (!statsPanel.hidden) renderStats();
 });
 
+accountBtn.addEventListener("click", () => {
+  accountPanel.hidden = !accountPanel.hidden;
+  accountBtn.setAttribute("aria-expanded", String(!accountPanel.hidden));
+  if (!accountPanel.hidden) account.render();
+});
+
 function closeStats(): void {
   statsPanel.hidden = true;
   statsBtn.setAttribute("aria-expanded", "false");
+}
+
+function clearSaved(): void {
+  history = [];
+  results = [];
+  experiment = newExperiment();
+  saveHistory(history);
+  saveResults(results);
+  saveExperiment(experiment);
+  if (race || activeStep !== null) {
+    race = null;
+    activeStep = null;
+    startNewTest();
+  }
 }
 
 // one listener for every action button inside the results and stats panels
@@ -510,19 +557,11 @@ function handleAction(e: Event): void {
     renderStats();
     startNewTest(); // the caret position depends on the text size, so redraw the test
   }
-  if (action === "reset-data" && window.confirm("delete all saved tests and the experiment from this browser?")) {
-    history = [];
-    results = [];
-    saveResults(results);
-    experiment = newExperiment();
-    saveHistory(history);
-    saveExperiment(experiment);
+  const accountNote = account.current() ? " your account keeps its copy of your results." : "";
+  if (action === "reset-data" && window.confirm(`delete all saved tests and the experiment from this browser?${accountNote}`)) {
+    clearSaved();
     settingsNote = "all saved data deleted";
     renderStats();
-    if (race) {
-      race = null;
-      startNewTest();
-    }
   }
   if (action === "experiment-reset") {
     experiment = newExperiment();
@@ -553,6 +592,7 @@ importFile.addEventListener("change", () => {
       experiment = result.experiment;
       saveHistory(history);
       saveExperiment(experiment);
+      account.sync();
     }
     settingsNote = result ? `imported ${result.added} new tests` : "that file isnt a typeversity export";
     renderStats();
@@ -621,5 +661,6 @@ document.addEventListener("keydown", (e) => {
   if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) hiddenInput.focus();
 });
 
-// kick off the first test on page load
+// kick off the first test on page load, syncing happens behind it and never holds up typing
 startNewTest();
+if (accountsEnabled) account.sync();
