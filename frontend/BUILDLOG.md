@@ -157,3 +157,10 @@ the case i nearly missed was two people using the same computer. the browser kee
 only the short result rows go to the account, not every keystroke, so racing old runs and the heatmap still only know about the browser youre on.
 
 the live site hides the log in button until the backend is hosted somewhere.
+
+### session 19, a top bar
+settings were hidden at the bottom of the stats panel, which made no sense. now the top left corner has the site name, a gear and my username. clicking the name starts a new test, the gear has the theme, text size and data buttons, and the username has the account and badges.
+
+i thought about putting everything under the username, but themes work without an account, and someone looking for them wouldnt think to click on a name.
+
+the small stuff took the longest. opening one menu closes the other, clicking anywhere else closes both, and escape closes an open menu first and only restarts the test when nothing is open.
