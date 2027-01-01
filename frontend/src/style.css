@@ -95,39 +95,112 @@ body:not([data-theme="terminal"]) {
 }
 
 body:not([data-theme="terminal"]) #terminalBar,
-body:not([data-theme="terminal"]) #promptLine,
-body[data-theme="terminal"] #brand {
+body:not([data-theme="terminal"]) #promptLine {
   display: none;
 }
 
-#brand {
-  margin-bottom: 20px;
+/* site name, settings and profile, always in the top left corner */
+#topBar {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  padding: 14px 20px;
+}
+
+#topBar > button,
+.menuHolder > button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  background: none;
+  color: var(--text);
+  border: none;
+  cursor: pointer;
+  font: inherit;
+  font-size: 15px;
+  padding: 0;
+}
+
+#topBar > button:hover,
+.menuHolder > button:hover,
+.menuHolder > button[aria-expanded="true"] {
+  color: var(--accent);
+}
+
+#topBar > #brandBtn {
+  color: var(--accent);
   font-size: 20px;
   font-weight: 700;
 }
 
-#brand .userName {
-  margin-left: 6px;
+#loginHint {
   color: var(--muted);
+  font-size: 13px;
+}
+
+.menuHolder {
+  position: relative;
+}
+
+.menu {
+  position: absolute;
+  z-index: 1;
+  top: calc(100% + 8px);
+  left: 0;
+  box-sizing: border-box;
+  width: 400px;
+  max-height: 80vh;
+  overflow-y: auto;
+  padding: 4px 18px 14px;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 8px 30px rgba(0, 0, 0, 0.3);
   font-size: 14px;
-  font-weight: 400;
+}
+
+/* on a phone the menus take the full width, so they cant run off the side */
+@media (max-width: 600px) {
+  .menuHolder {
+    position: static;
+  }
+
+  #topBar {
+    position: relative;
+  }
+
+  .menu {
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
+}
+
+.menu h2 {
+  color: var(--accent);
+  font-size: 16px;
+  margin: 14px 0 8px;
+}
+
+.menu p {
+  margin: 8px 0;
+}
+
+#settingsNote {
+  color: var(--second);
+  min-height: 1.4em;
 }
 
 #restartBtn::before,
 #statsBtn::before,
-#accountBtn::before,
 .linkBtn::before {
   content: var(--sigil);
 }
 
 #termDisplay:not(:empty)::before {
   content: var(--bullet);
-}
-
-#themeLabel {
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 13px;
 }
 
 #themeSelect {
@@ -148,18 +221,15 @@ body {
   background: var(--page);
   color: var(--accent);
   font-family: var(--ui-font);
-  display: flex;
-  align-items: flex-start; /* pinned to the top so the window doesnt jump when results or stats open */
-  justify-content: center;
   min-height: 100vh;
   margin: 0;
-  padding: 6vh 20px 20px;
   box-sizing: border-box;
 }
 
 #terminalWindow {
-  width: 100%;
+  width: calc(100% - 40px);
   max-width: 800px;
+  margin: 2vh auto 20px;
   background: var(--panel);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -415,7 +485,6 @@ body {
 }
 
 #statsBtn,
-#accountBtn,
 .linkBtn {
   background: none;
   color: var(--accent);
@@ -427,26 +496,22 @@ body {
 }
 
 #statsBtn:hover,
-#accountBtn:hover,
 .linkBtn:hover {
   text-decoration: underline;
 }
 
-#accountPanel,
 #statsPanel {
   margin-top: 20px;
   color: var(--text);
   font-size: 14px;
 }
 
-#accountPanel h2,
 #statsPanel h2 {
   color: var(--accent);
   font-size: 16px;
   margin: 18px 0 8px;
 }
 
-#accountPanel p,
 #statsPanel p,
 #resultsDisplay .linkBtn {
   margin: 4px 0;

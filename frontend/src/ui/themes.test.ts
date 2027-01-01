@@ -33,7 +33,8 @@ describe.each(THEMES)("%s theme", (theme) => {
   it("keeps all text at wcag aa contrast", () => {
     const onPanel = ["accent", "typed", "untyped", "text", "muted", "error", "second"].map((c) => [c, "panel"]);
     const onButton = ["accent", "text", "muted"].map((c) => [c, "button"]);
-    for (const [text = "", back = ""] of [...onPanel, ...onButton]) {
+    const onPage = ["accent", "text", "muted"].map((c) => [c, "page"]); // the top bar
+    for (const [text = "", back = ""] of [...onPanel, ...onButton, ...onPage]) {
       expect(contrast(color(text), color(back)), `${text} on ${back}`).toBeGreaterThanOrEqual(4.5);
     }
   });

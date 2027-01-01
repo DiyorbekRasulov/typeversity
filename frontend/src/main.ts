@@ -73,6 +73,35 @@ function $<T extends HTMLElement>(selector: string): T {
 
 // build the static page shell once, this never gets rebuilt
 $("#app").innerHTML = `
+  <header id="topBar">
+    <button id="brandBtn" title="start a new test">typeversity</button>
+    <div class="menuHolder">
+      <button id="settingsBtn" aria-label="settings" title="settings" aria-expanded="false" aria-controls="settingsPanel">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+          <circle cx="12" cy="12" r="6.5" /><circle cx="12" cy="12" r="2.5" />
+          <path stroke-width="3" d="M12 1.5v4M12 18.5v4M1.5 12h4M18.5 12h4M4.6 4.6l2.8 2.8M16.6 16.6l2.8 2.8M4.6 19.4l2.8-2.8M16.6 7.4l2.8-2.8" />
+        </svg>
+      </button>
+      <div id="settingsPanel" class="menu" hidden>
+        <h2>settings</h2>
+        <p><label>theme <select id="themeSelect"></select></label></p>
+        <p>text size ${TEXT_SIZES.map((sz) => `<button class="modeBtn" data-action="size" data-size="${sz}">${sz}</button>`).join(" ")}</p>
+        <div class="actions">
+          <button class="linkBtn" data-action="export">export data</button>
+          <button class="linkBtn" data-action="import">import data</button>
+          <button class="linkBtn" data-action="reset-data">reset data</button>
+        </div>
+        <p id="settingsNote" role="status"></p>
+      </div>
+    </div>
+    <div class="menuHolder">
+      <button id="accountBtn" title="your profile" aria-expanded="false" aria-controls="accountPanel"><span class="userName"></span><span id="loginHint"> log in</span></button>
+      <div id="accountPanel" class="menu" hidden>
+        <p id="nameRow"><label>name <input id="nameInput" maxlength="16" spellcheck="false" autocomplete="off" /></label></p>
+        <div id="accountBody"></div>
+      </div>
+    </div>
+  </header>
   <div id="terminalWindow">
     <div id="terminalBar">
       <div id="terminalDots" aria-hidden="true">
@@ -83,7 +112,6 @@ $("#app").innerHTML = `
       <div id="terminalTitle"><span class="userName"></span>@typeversity: ~</div>
     </div>
     <div id="terminalBody">
-      <div id="brand">typeversity <span class="userName"></span></div>
       <div id="promptLine"><span class="userName"></span>@typeversity:~$ <span id="promptCommand">run typing_test</span></div>
       <div id="typeModeSelector" role="group" aria-label="mode"></div>
       <div id="languageSelector" role="group" aria-label="language"></div>
@@ -102,10 +130,7 @@ $("#app").innerHTML = `
       <div id="restartLine">
         <button id="restartBtn">retry</button>
         <button id="statsBtn" aria-expanded="false" aria-controls="statsPanel">stats</button>
-        <button id="accountBtn" aria-expanded="false" aria-controls="accountPanel" hidden>log in</button>
-        <label id="themeLabel">theme <select id="themeSelect"></select></label>
       </div>
-      <div id="accountPanel" hidden></div>
       <div id="statsPanel" hidden></div>
       <input id="importFile" type="file" accept="application/json,.json" hidden />
       <div id="keyHint">esc restart · shift+tab leave the text box · <span id="savedWhere"></span></div>
@@ -130,13 +155,17 @@ const statsBtn = $("#statsBtn");
 const statsPanel = $("#statsPanel");
 const accountBtn = $("#accountBtn");
 const accountPanel = $("#accountPanel");
+const settingsBtn = $("#settingsBtn");
+const settingsPanel = $("#settingsPanel");
+const settingsNote = $("#settingsNote");
+const nameInput = $<HTMLInputElement>("#nameInput");
 const savedWhere = $("#savedWhere");
 const targetText = $("#targetText");
 const themeSelect = $<HTMLSelectElement>("#themeSelect");
 const importFile = $<HTMLInputElement>("#importFile");
 
 const account = setUpAccount({
-  panel: accountPanel,
+  panel: $("#accountBody"),
   getResults: () => results,
   setResults: (merged) => {
     results = merged;
@@ -154,7 +183,14 @@ const account = setUpAccount({
 function applySettings(): void {
   const user = account.current();
   document.querySelectorAll(".userName").forEach((el) => (el.textContent = user?.username ?? settings.name));
-  accountBtn.textContent = user ? "profile" : "log in";
+  $("#loginHint").hidden = user !== null || !accountsEnabled;
+  $("#nameRow").hidden = user !== null; // an account already has a name
+  nameInput.value = settings.name;
+  settingsPanel.querySelectorAll<HTMLButtonElement>("[data-size]").forEach((btn) => {
+    const active = btn.dataset.size === settings.textSize;
+    btn.classList.toggle("active", active);
+    btn.setAttribute("aria-pressed", String(active));
+  });
   savedWhere.textContent = user ? "saved in this browser and your account" : "everything is saved in this browser only";
   document.body.dataset.size = settings.textSize;
   document.body.dataset.theme = settings.theme;
@@ -163,7 +199,6 @@ function applySettings(): void {
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", page);
 }
 applySettings();
-accountBtn.hidden = !accountsEnabled;
 
 themeSelect.innerHTML = THEMES.map((t) => `<option>${t}</option>`).join("");
 themeSelect.value = settings.theme;
@@ -175,6 +210,49 @@ themeSelect.addEventListener("change", () => {
   updateCaretPosition(caret, charEls, session.typed.length);
   if (race) updateCaretPosition(ghostCaret, charEls, ghostPos);
 });
+
+nameInput.addEventListener("change", () => {
+  settings = { ...settings, name: cleanName(nameInput.value) };
+  saveSettings(settings);
+  applySettings();
+});
+
+// the two menus in the top bar, opening one closes the other
+const menus = [
+  { btn: settingsBtn, panel: settingsPanel },
+  { btn: accountBtn, panel: accountPanel },
+];
+
+function showMenu(open: HTMLElement | null): void {
+  for (const { btn, panel } of menus) {
+    panel.hidden = panel !== open;
+    btn.setAttribute("aria-expanded", String(panel === open));
+  }
+}
+
+for (const { btn, panel } of menus) {
+  btn.addEventListener("click", () => {
+    if (panel === accountPanel && accountsEnabled) account.render();
+    showMenu(panel.hidden ? panel : null);
+  });
+}
+
+// escape closes an open menu first, and only restarts the test when there is none
+// capture makes this run before the typing box sees the key
+document.addEventListener(
+  "keydown",
+  (e) => {
+    const open = menus.find(({ panel }) => !panel.hidden);
+    if (e.key !== "Escape" || !open) return;
+    e.preventDefault();
+    e.stopPropagation();
+    showMenu(null);
+    open.btn.focus();
+  },
+  true,
+);
+
+$("#brandBtn").addEventListener("click", startNewTest);
 
 // builds a row of buttons and calls onPick with the chosen value
 function buildButtons<T extends string | number>(container: HTMLElement, options: readonly T[], onPick: (value: T) => void): void {
@@ -206,6 +284,9 @@ const isControl = (el: EventTarget | null): boolean =>
 
 // clicking anywhere that isnt a control puts focus back on the typing input
 document.addEventListener("click", (e) => {
+  // the path still has the menu in it even if the click redrew what was inside
+  if (e.composedPath().some((el) => el instanceof HTMLElement && el.className === "menuHolder")) return;
+  showMenu(null);
   if (isControl(e.target)) return;
   if (!hiddenInput.disabled) hiddenInput.focus();
 });
@@ -315,7 +396,7 @@ function showLead(): void {
   raceStatus.textContent = `${done ? "ghost finished, " : ""}${describeLead(session.typed.length, ghostPos)}`;
 }
 
-// sets up a brand new test from scratch, used on load, mode change, and restart
+// sets up a brand new test from scratch, used on load, mode change, restart, and the name in the top bar
 function startNewTest(): void {
   timer?.stop();
   cancelAnimationFrame(ghostFrame);
@@ -446,8 +527,6 @@ function saveSession(now: number): string {
   return `<p>experiment ${experiment.sessions.length}/${PLAN.length} done</p><button class="linkBtn" data-action="experiment-next">next: ${activeStep}</button>`;
 }
 
-let settingsNote = "";
-
 // the newest few runs that can be raced, each button carries its index in history
 function renderRaceList(): string {
   const rows: string[] = [];
@@ -481,35 +560,13 @@ function renderStats(): void {
     <h2>race a past run</h2>
     ${renderRaceList()}
     ${renderExperiment(experiment)}
-    <h2>settings</h2>
-    ${account.current() ? "" : `<p><label for="nameInput">name</label> <input id="nameInput" maxlength="16" spellcheck="false" autocomplete="off" value="${settings.name}" /></p>`}
-    <p>text size ${TEXT_SIZES.map((sz) => `<button class="modeBtn${sz === settings.textSize ? " active" : ""}" data-action="size" data-size="${sz}" aria-pressed="${sz === settings.textSize}">${sz}</button>`).join(" ")}</p>
-    <div class="actions">
-      <button class="linkBtn" data-action="export">export data</button>
-      <button class="linkBtn" data-action="import">import data</button>
-      <button class="linkBtn" data-action="reset-data">reset data</button>
-    </div>
-    <p id="settingsNote" aria-live="polite">${settingsNote}</p>
   `;
-  const nameInput = statsPanel.querySelector<HTMLInputElement>("#nameInput");
-  nameInput?.addEventListener("change", () => {
-    settings = { ...settings, name: cleanName(nameInput.value) };
-    nameInput.value = settings.name;
-    saveSettings(settings);
-    applySettings();
-  });
 }
 
 statsBtn.addEventListener("click", () => {
   statsPanel.hidden = !statsPanel.hidden;
   statsBtn.setAttribute("aria-expanded", String(!statsPanel.hidden));
   if (!statsPanel.hidden) renderStats();
-});
-
-accountBtn.addEventListener("click", () => {
-  accountPanel.hidden = !accountPanel.hidden;
-  accountBtn.setAttribute("aria-expanded", String(!accountPanel.hidden));
-  if (!accountPanel.hidden) account.render();
 });
 
 function closeStats(): void {
@@ -531,7 +588,7 @@ function clearSaved(): void {
   }
 }
 
-// one listener for every action button inside the results and stats panels
+// one listener for every action button inside the results, stats and settings panels
 function handleAction(e: Event): void {
   const btn = e.target instanceof HTMLElement ? e.target.closest<HTMLButtonElement>("[data-action]") : null;
   if (!btn) return;
@@ -554,14 +611,14 @@ function handleAction(e: Event): void {
     if (size) settings = { ...settings, textSize: size };
     saveSettings(settings);
     applySettings();
-    renderStats();
     startNewTest(); // the caret position depends on the text size, so redraw the test
+    btn.focus(); // stay in the menu, so you can keep trying sizes
   }
   const accountNote = account.current() ? " your account keeps its copy of your results." : "";
   if (action === "reset-data" && window.confirm(`delete all saved tests and the experiment from this browser?${accountNote}`)) {
     clearSaved();
-    settingsNote = "all saved data deleted";
-    renderStats();
+    settingsNote.textContent = "all saved data deleted";
+    if (!statsPanel.hidden) renderStats();
   }
   if (action === "experiment-reset") {
     experiment = newExperiment();
@@ -594,13 +651,14 @@ importFile.addEventListener("change", () => {
       saveExperiment(experiment);
       account.sync();
     }
-    settingsNote = result ? `imported ${result.added} new tests` : "that file isnt a typeversity export";
-    renderStats();
+    settingsNote.textContent = result ? `imported ${result.added} new tests` : "that file isnt a typeversity export";
+    if (!statsPanel.hidden) renderStats();
   });
 });
 
 resultsDisplay.addEventListener("click", handleAction);
 statsPanel.addEventListener("click", handleAction);
+settingsPanel.addEventListener("click", handleAction);
 
 // the browser tells us exactly what kind of input this is, so we never have to diff the textarea
 hiddenInput.addEventListener("beforeinput", (e) => {
